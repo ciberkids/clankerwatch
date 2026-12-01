@@ -54,6 +54,16 @@ type Config struct {
 
 	// NotifyAuth enables the alert for a login that needs attention.
 	NotifyAuth bool
+
+	// Claude shows Claude Code's usage.
+	Claude bool
+
+	// Hidden lists the IDs of bars the user chose not to see, sorted and unique.
+	Hidden []string
+
+	// Gemini shows Antigravity's (agy's) usage. Its numbers come from the
+	// file that `clankerwatch agy-poll` writes, never from the daemon itself.
+	Gemini bool
 }
 
 const (
@@ -86,6 +96,9 @@ const (
 	// stateFileName is the name of the state file inside StateDir.
 	stateFileName = "state.json"
 
+	// geminiFileName is the name of the Gemini usage cache inside StateDir.
+	geminiFileName = "agy-usage.json"
+
 	// appDirName is the application's directory name under XDG directories.
 	appDirName = "clankerwatch"
 
@@ -108,6 +121,9 @@ var (
 
 	// ErrInvalidLogLevel indicates a log level other than debug, info, warn, or error.
 	ErrInvalidLogLevel = errors.New("invalid log level")
+
+	// ErrNoSource indicates that neither Claude nor Gemini is enabled.
+	ErrNoSource = errors.New("no usage source is enabled: turn on claude, gemini, or both")
 
 	// ErrNoHome indicates that neither a home directory nor CLAUDE_CONFIG_DIR is known.
 	ErrNoHome = errors.New("home directory is not set")
@@ -138,6 +154,8 @@ func Default(dirs Dirs) Config {
 		IdleInterval: DefaultIdleInterval,
 		Thresholds:   DefaultThresholds(),
 		NotifyAuth:   true,
+		Claude:       true,
+		Gemini:       false,
 		ClaudeDir:    "",
 		Home:         dirs.Home,
 		StateDir:     dirs.AppStateDir(),
@@ -207,6 +225,27 @@ func ParseLogLevel(value string) (slog.Level, error) {
 	return level, nil
 }
 
+// NormalizeHidden trims, sorts and de-duplicates a list of bar IDs.
+//
+// Parameters:
+//   - ids: bar IDs in any order; blanks are dropped.
+//
+// Returns:
+//   - []string: a new sorted, unique list, or nil when nothing is left.
+func NormalizeHidden(ids []string) []string {
+	var out []string
+
+	for _, id := range ids {
+		if id = strings.TrimSpace(id); id != "" {
+			out = append(out, id)
+		}
+	}
+
+	slices.Sort(out)
+
+	return slices.Compact(out)
+}
+
 // ParseThresholds parses a comma-separated list of alert thresholds.
 //
 // Blank entries are skipped, duplicates are dropped, and the result is
@@ -259,6 +298,15 @@ func (c Config) ColorThresholds() (warn, crit float64) {
 	return warn, crit
 }
 
+// GeminiFile returns the path of the cache file that `clankerwatch agy-poll`
+// writes and the daemon reads.
+//
+// Returns:
+//   - string: agy-usage.json inside StateDir.
+func (c Config) GeminiFile() string {
+	return filepath.Join(c.StateDir, geminiFileName)
+}
+
 // StateFile returns the path of the daemon's state file.
 //
 // Returns:
@@ -289,6 +337,10 @@ func (c Config) Validate() error {
 		if !inPercentRange(threshold) {
 			return fmt.Errorf("%w: %v", ErrInvalidThreshold, threshold)
 		}
+	}
+
+	if !c.Claude && !c.Gemini {
+		return ErrNoSource
 	}
 
 	if c.Home == "" && c.ClaudeDir == "" {

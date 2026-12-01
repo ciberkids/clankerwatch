@@ -36,11 +36,30 @@ type snapshot struct {
 	WarnAt             float64     `json:"warnAt"`
 	CritAt             float64     `json:"critAt"`
 	Active             bool        `json:"active"`
+
+	// Claude and Gemini say which sources are switched on. The Gemini fields
+	// describe the agy cache; they are additive, so the schema version holds.
+	Claude            bool   `json:"claude"`
+	Gemini            bool   `json:"gemini"`
+	GeminiStatus      string `json:"geminiStatus"`
+	GeminiMessage     string `json:"geminiMessage"`
+	GeminiFetchedAtMs int64  `json:"geminiFetchedAtMs"`
+
+	// Available lists every bar, including hidden ones, for the settings page.
+	Available []availableJSON `json:"available"`
+}
+
+// availableJSON is one bar the settings page can show or hide.
+type availableJSON struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Provider string `json:"provider"`
 }
 
 // barJSON is one bar in the snapshot.
 type barJSON struct {
 	ID         string      `json:"id"`
+	Provider   string      `json:"provider"`
 	Kind       string      `json:"kind"`
 	Group      string      `json:"group"`
 	Label      string      `json:"label"`
@@ -94,6 +113,9 @@ const (
 	// StatusNoData means cache-only mode has nothing cached.
 	StatusNoData Status = "no_data"
 )
+
+// providerClaude is the provider of every bar that does not name one.
+const providerClaude = "claude"
 
 // Data sources.
 const (
@@ -150,6 +172,7 @@ func barsJSON(bars []usage.Bar, warn, crit float64) []barJSON {
 	for _, bar := range bars {
 		out = append(out, barJSON{
 			ID:         bar.ID,
+			Provider:   providerOf(bar),
 			Kind:       bar.Kind,
 			Group:      bar.Group,
 			Label:      bar.Label,
@@ -161,6 +184,38 @@ func barsJSON(bars []usage.Bar, warn, crit float64) []barJSON {
 			Headline:   bar.Headline,
 			Credit:     bar.Credit,
 		})
+	}
+
+	return out
+}
+
+// providerOf names whose limit a bar is.
+//
+// Parameters:
+//   - bar: the bar.
+//
+// Returns:
+//   - string: claude unless the bar says otherwise.
+func providerOf(bar usage.Bar) string {
+	if bar.Provider == "" {
+		return providerClaude
+	}
+
+	return bar.Provider
+}
+
+// availableToJSON renders the bars the settings page lists.
+//
+// Parameters:
+//   - bars: every available bar.
+//
+// Returns:
+//   - []availableJSON: the entries, never nil.
+func availableToJSON(bars []usage.Bar) []availableJSON {
+	out := make([]availableJSON, 0, len(bars))
+
+	for _, bar := range bars {
+		out = append(out, availableJSON{ID: bar.ID, Label: bar.Label, Provider: providerOf(bar)})
 	}
 
 	return out

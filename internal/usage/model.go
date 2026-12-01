@@ -37,6 +37,10 @@ type Bar struct {
 	// Percent is the percentage used, which can exceed 100.
 	Percent float64
 
+	// Provider is whose limit this is: empty or "claude" for Claude Code,
+	// "antigravity" for agy.
+	Provider string
+
 	// Headline marks the bar a single-value indicator shows.
 	Headline bool
 

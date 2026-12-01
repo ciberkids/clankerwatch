@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/nicholas-fedor/clankerwatch/internal/cmd/agypoll"
 	"github.com/nicholas-fedor/clankerwatch/internal/cmd/demo"
 	"github.com/nicholas-fedor/clankerwatch/internal/cmd/notifytest"
 	"github.com/nicholas-fedor/clankerwatch/internal/cmd/options"
@@ -76,6 +77,7 @@ clankerwatch demo --notify ""`,
 		return cfg, nil
 	}
 
+	root.AddCommand(agypoll.NewCommand(ctx, resolve, deps.Stdout))
 	root.AddCommand(serve.NewCommand(ctx, deps.Serve, resolve))
 	root.AddCommand(status.NewCommand(ctx, deps.Status, resolve, deps.Stdout))
 	root.AddCommand(demo.NewCommand(ctx, deps.Demo, resolve))

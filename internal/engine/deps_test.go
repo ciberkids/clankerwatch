@@ -26,6 +26,8 @@ func TestOptionsFromCarriesTheConfig(t *testing.T) {
 		IdleInterval: 30 * time.Minute,
 		Thresholds:   []float64{50, 75, 90},
 		NotifyAuth:   true,
+		Claude:       true,
+		Gemini:       true,
 	}
 
 	got := OptionsFrom(cfg)
@@ -37,6 +39,8 @@ func TestOptionsFromCarriesTheConfig(t *testing.T) {
 		Warn:       50,
 		Crit:       90,
 		NotifyAuth: true,
+		Claude:     true,
+		Gemini:     true,
 	}, got)
 }
 

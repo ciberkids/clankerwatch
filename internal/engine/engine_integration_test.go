@@ -256,6 +256,7 @@ func options() engine.Options {
 		Warn:       80,
 		Crit:       95,
 		NotifyAuth: true,
+		Claude:     true,
 	}
 }
 

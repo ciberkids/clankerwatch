@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>Claude</title>
+  <g stroke="#D97757" stroke-width="2.4" stroke-linecap="round" fill="none">
+    <path d="M12 2.6v6M12 15.4v6M2.6 12h6M15.4 12h6"/>
+    <path d="M5.35 5.35l4.25 4.25M14.4 14.4l4.25 4.25M18.65 5.35L14.4 9.6M9.6 14.4l-4.25 4.25"/>
+  </g>
+</svg>

@@ -36,6 +36,15 @@ type File struct {
 	// NotifyAuth enables the alert for a login that needs attention.
 	NotifyAuth *bool `yaml:"notifyAuth"`
 
+	// Claude shows Claude Code's usage.
+	Claude *bool `yaml:"claude"`
+
+	// Gemini shows Antigravity's usage.
+	Gemini *bool `yaml:"gemini"`
+
+	// Hidden lists the IDs of bars not to show.
+	Hidden *[]string `yaml:"hidden"`
+
 	// LogLevel is debug, info, warn, or error.
 	LogLevel *string `yaml:"logLevel"`
 
@@ -317,6 +326,10 @@ func (f File) Apply(cfg *Config) error {
 		cfg.LogLevel = level
 	}
 
+	if f.Hidden != nil {
+		cfg.Hidden = NormalizeHidden(*f.Hidden)
+	}
+
 	f.applyPlain(cfg)
 
 	return nil
@@ -337,6 +350,14 @@ func (f File) applyPlain(cfg *Config) {
 
 	if f.NotifyAuth != nil {
 		cfg.NotifyAuth = *f.NotifyAuth
+	}
+
+	if f.Claude != nil {
+		cfg.Claude = *f.Claude
+	}
+
+	if f.Gemini != nil {
+		cfg.Gemini = *f.Gemini
 	}
 
 	if f.ClaudeConfigDir != nil {

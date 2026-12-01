@@ -1,0 +1,47 @@
+# Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Collects Antigravity (agy) usage for clankerwatch and writes it to the
+# daemon's state directory. It is separate from clankerwatch.service on
+# purpose: agy starts a language server and writes under ~/.gemini, which the
+# daemon's sandbox forbids, and the daemon may hold Claude Code's login.
+# clankerwatch-agy.timer runs it. It exits at once while "gemini" is off.
+
+[Unit]
+Description=clankerwatch Antigravity usage collector
+Documentation=https://github.com/nicholas-fedor/clankerwatch
+
+[Service]
+Type=oneshot
+ExecStartPre=+mkdir -p -m 0700 %E/clankerwatch %S/clankerwatch
+ExecStart=/usr/bin/clankerwatch agy-poll
+# agy lives in ~/.local/bin, which a user unit's PATH does not include.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+TimeoutStartSec=120s
+Nice=10
+Slice=background.slice
+MemoryMax=768M
+TasksMax=256
+UMask=0077
+
+# Sandbox. agy needs its own data (~/.gemini, ~/.config/antigravity), the
+# network, and the session bus for its keyring. Everything else is read-only.
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.gemini %h/.config/antigravity %E/clankerwatch %S/clankerwatch
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native

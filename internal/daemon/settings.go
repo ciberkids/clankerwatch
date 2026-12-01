@@ -49,6 +49,15 @@ type settingsView struct {
 	// NotifyAuth enables the login alert.
 	NotifyAuth bool `json:"notifyAuth"`
 
+	// Hidden lists the IDs of bars the user chose not to see.
+	Hidden []string `json:"hidden"`
+
+	// Claude shows Claude Code's usage.
+	Claude bool `json:"claude"`
+
+	// Gemini shows Antigravity's usage.
+	Gemini bool `json:"gemini"`
+
 	// Editable is false when the daemon cannot change settings, such as in
 	// demo mode or without a settings file path.
 	Editable bool `json:"editable"`
@@ -70,6 +79,15 @@ type settingsPatch struct {
 
 	// NotifyAuth enables the login alert.
 	NotifyAuth *bool `json:"notifyAuth"`
+
+	// Hidden lists the IDs of bars not to show.
+	Hidden *[]string `json:"hidden"`
+
+	// Claude shows Claude Code's usage.
+	Claude *bool `json:"claude"`
+
+	// Gemini shows Antigravity's usage.
+	Gemini *bool `json:"gemini"`
 }
 
 // settingsStore changes the settings file on behalf of the widget.
@@ -216,6 +234,9 @@ func (s *settingsStore) View() string {
 		IdleIntervalSeconds: int64(s.cfg.IdleInterval / time.Second),
 		MinIntervalSeconds:  int64(config.MinInterval / time.Second),
 		NotifyAuth:          s.cfg.NotifyAuth,
+		Hidden:              hiddenOrEmpty(s.cfg.Hidden),
+		Claude:              s.cfg.Claude,
+		Gemini:              s.cfg.Gemini,
 		Editable:            s.editable(),
 	})
 	if err != nil {
@@ -341,12 +362,22 @@ func (p settingsPatch) file(locked map[string]string) (config.File, error) {
 		return config.File{}, err
 	}
 
+	var hidden *[]string
+
+	if p.Hidden != nil {
+		normalized := hiddenOrEmpty(config.NormalizeHidden(*p.Hidden))
+		hidden = &normalized
+	}
+
 	file := config.File{
 		Mode:            p.Mode,
 		Interval:        interval,
 		IdleInterval:    idle,
 		Notify:          notify,
 		NotifyAuth:      p.NotifyAuth,
+		Hidden:          hidden,
+		Claude:          p.Claude,
+		Gemini:          p.Gemini,
 		LogLevel:        nil,
 		ClaudeConfigDir: nil,
 		StateDir:        nil,
@@ -358,6 +389,9 @@ func (p settingsPatch) file(locked map[string]string) (config.File, error) {
 		config.KeyIdleInterval: p.IdleIntervalSeconds != nil,
 		config.KeyNotify:       p.Notify != nil,
 		config.KeyNotifyAuth:   p.NotifyAuth != nil,
+		config.KeyHidden:       p.Hidden != nil,
+		config.KeyClaude:       p.Claude != nil,
+		config.KeyGemini:       p.Gemini != nil,
 	}
 
 	keys := make([]string, 0, len(present))
@@ -449,4 +483,20 @@ func removeNew(path string) error {
 	}
 
 	return nil
+}
+
+// hiddenOrEmpty returns ids, or an empty list instead of nil so the JSON view
+// shows [] rather than null.
+//
+// Parameters:
+//   - ids: the bar IDs, possibly nil.
+//
+// Returns:
+//   - []string: ids, never nil.
+func hiddenOrEmpty(ids []string) []string {
+	if ids == nil {
+		return []string{}
+	}
+
+	return ids
 }

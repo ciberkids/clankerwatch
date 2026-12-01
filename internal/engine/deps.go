@@ -25,6 +25,9 @@ type Deps struct {
 	// Fetcher retrieves usage payloads.
 	Fetcher Fetcher
 
+	// Gemini reads the agy usage cache, or is nil when Gemini is off.
+	Gemini GeminiSource
+
 	// Notifier sends alerts, or is nil.
 	Notifier Notifier
 
@@ -54,6 +57,15 @@ type Options struct {
 
 	// NotifyAuth enables the login alert.
 	NotifyAuth bool
+
+	// Hidden lists the IDs of bars that are not shown and never alert.
+	Hidden []string
+
+	// Claude shows Claude Code's usage.
+	Claude bool
+
+	// Gemini shows Antigravity's usage.
+	Gemini bool
 }
 
 // OptionsFrom derives engine options from the daemon config.
@@ -73,5 +85,8 @@ func OptionsFrom(cfg config.Config) Options {
 		Warn:       warn,
 		Crit:       crit,
 		NotifyAuth: cfg.NotifyAuth,
+		Hidden:     cfg.Hidden,
+		Claude:     cfg.Claude,
+		Gemini:     cfg.Gemini,
 	}
 }

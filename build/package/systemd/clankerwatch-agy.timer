@@ -1,0 +1,18 @@
+# Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Runs the Antigravity usage collector. Enable it with:
+#   systemctl --user enable --now clankerwatch-agy.timer
+# It costs almost nothing while "gemini" is off in the settings.
+
+[Unit]
+Description=Collect Antigravity usage for clankerwatch every ten minutes
+Documentation=https://github.com/nicholas-fedor/clankerwatch
+
+[Timer]
+OnStartupSec=1min
+OnUnitActiveSec=10min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

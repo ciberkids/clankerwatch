@@ -37,6 +37,7 @@ type Engine struct {
 	oauth        claudecode.OAuth
 	usage        usage.Usage
 	state        state.State
+	gemini       geminiData
 	opt          Options
 	mu           sync.Mutex
 	active       bool
@@ -194,8 +195,8 @@ func (e *Engine) alert(ctx context.Context, now time.Time) {
 		return
 	}
 
-	if e.state.Data != nil {
-		for _, pending := range e.state.Alerts.Evaluate(now, e.usage.Bars, e.opt.Thresholds) {
+	if e.state.Data != nil || len(e.gemini.bars) > 0 {
+		for _, pending := range e.state.Alerts.Evaluate(now, e.allBars(), e.opt.Thresholds) {
 			message := notify.Format(pending, now)
 
 			message.ReplacesID = e.state.Alerts.ReplaceIDs[pending.Bar.ID]
@@ -225,6 +226,10 @@ func (e *Engine) alert(ctx context.Context, now time.Time) {
 //   - ctx: cancellation for the send.
 //   - now: the current time.
 func (e *Engine) authAlert(ctx context.Context, now time.Time) {
+	if !e.opt.Claude {
+		return
+	}
+
 	status, _ := e.status()
 	if status != StatusLoggedOut && status != StatusAuthError {
 		e.authBadSince = time.Time{}
@@ -280,12 +285,22 @@ func (e *Engine) buildSnapshot() string {
 		LoginExpiresAtMs:   millis(e.oauth.LoginExpiresAt),
 		WarnAt:             e.opt.Warn,
 		CritAt:             e.opt.Crit,
-		Bars:               barsJSON(e.usage.Bars, e.opt.Warn, e.opt.Crit),
+		Bars:               barsJSON(e.allBars(), e.opt.Warn, e.opt.Crit),
+		Available:          availableToJSON(e.availableBars()),
+		Claude:             e.opt.Claude,
+		Gemini:             e.opt.Gemini,
+		GeminiStatus:       e.gemini.state,
+		GeminiMessage:      e.gemini.message,
+		GeminiFetchedAtMs:  millis(e.gemini.fetchedAt),
 		ExtraUsage:         extraToJSON(e.usage.Extra, e.opt.Warn, e.opt.Crit),
 	}
 
-	if data := e.state.Data; data != nil {
+	if data := e.state.Data; data != nil && e.opt.Claude {
 		snap.Source, snap.FetchedAtMs = data.Source, millis(data.FetchedAt)
+	}
+
+	if !e.opt.Claude {
+		snap.Source, snap.FetchedAtMs, snap.NextUpdateAtMs = "agy", millis(e.gemini.fetchedAt), 0
 	}
 
 	if allowed := e.decision.RefreshAllowedAt; !allowed.IsZero() {
@@ -318,7 +333,7 @@ func (e *Engine) dataAt() time.Time {
 func (e *Engine) decide(now time.Time, manual bool) schedule.Decision {
 	return schedule.Decide(e.opt.Policy, &schedule.Inputs{
 		Now:         now,
-		CacheOnly:   e.opt.Mode == config.ModeCacheOnly,
+		CacheOnly:   e.opt.Mode == config.ModeCacheOnly || !e.opt.Claude,
 		Active:      e.active,
 		CredErr:     e.credErr,
 		OAuth:       e.oauth,
@@ -460,9 +475,11 @@ func (e *Engine) observe(ctx context.Context, now time.Time) {
 		e.adoptCache(ctx, global, now)
 	}
 
-	if e.opt.Mode != config.ModeCacheOnly && e.deps.Credentials != nil {
+	if e.opt.Claude && e.opt.Mode != config.ModeCacheOnly && e.deps.Credentials != nil {
 		e.oauth, e.credErr = e.deps.Credentials.Read()
 	}
+
+	e.observeGemini(ctx, now)
 }
 
 // publishSnapshot sends the snapshot to the publisher when it changed.
@@ -552,6 +569,10 @@ func (e *Engine) setData(parsed usage.Usage, payload []byte, fetched time.Time, 
 //   - Status: the status.
 //   - string: the explanation.
 func (e *Engine) status() (Status, string) {
+	if !e.opt.Claude {
+		return e.geminiStatus()
+	}
+
 	return statusFor(e.opt.Mode, e.decision.Gate, e.state.Backoff, e.state.Data)
 }
 

@@ -25,6 +25,7 @@ The systemd user unit runs `serve`, so you rarely run it yourself. `status` is t
 
 | Command | Description |
 | --- | --- |
+| [agy-poll](/cli-reference/agy-poll/) | Collect Antigravity (agy) usage for the daemon |
 | [demo](/cli-reference/demo/) | Replay canned usage states for widget development |
 | [notify-test](/cli-reference/notify-test/) | Send a sample desktop notification |
 | [serve](/cli-reference/serve/) | Run the daemon |
@@ -57,8 +58,11 @@ Every command accepts these settings flags. A flag overrides its environment var
 
 | Flag | Short | Default | Type | Description |
 | --- | --- | --- | --- | --- |
+| `--claude` |  | `true` | bool | show Claude Code's usage ($CLANKERWATCH_CLAUDE) |
 | `--claude-config-dir` |  | `""` | string | Claude Code's config directory ($CLAUDE_CONFIG_DIR) |
 | `--config` |  | `""` | string | YAML settings file, default $XDG_CONFIG_HOME/clankerwatch/config.yaml ($CLANKERWATCH_CONFIG) |
+| `--gemini` |  | `false` | bool | show Antigravity (agy) usage, which `clankerwatch agy-poll` collects ($CLANKERWATCH_GEMINI) |
+| `--hidden` |  | `""` | string | IDs of bars to hide, separated by commas ($CLANKERWATCH_HIDDEN) |
 | `--idle-interval` |  | `20m0s` | duration | polling interval while Claude Code is idle ($CLANKERWATCH_IDLE_INTERVAL) |
 | `--interval` |  | `5m0s` | duration | polling interval while Claude Code is active, at least 2m ($CLANKERWATCH_INTERVAL) |
 | `--log-level` |  | `info` | string | debug, info, warn, or error ($CLANKERWATCH_LOG_LEVEL) |

@@ -45,27 +45,9 @@ Item {
 
             Kirigami.Heading {
                 level: 4
-                text: i18n("Claude usage")
+                text: i18n("AI usage")
                 font.weight: Font.DemiBold
                 textFormat: Text.PlainText
-            }
-            Rectangle {
-                visible: full.usage.plan !== "" && !full.usage.emptyState
-                implicitWidth: planLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
-                implicitHeight: planLabel.implicitHeight + 2
-                radius: height / 2
-                color: "transparent"
-                border.width: 1
-                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.2)
-
-                PlasmaComponents3.Label {
-                    id: planLabel
-                    anchors.centerIn: parent
-                    text: full.usage.plan
-                    textFormat: Text.PlainText
-                    font: Kirigami.Theme.smallFont
-                    color: Kirigami.Theme.disabledTextColor
-                }
             }
             Item {
                 Layout.fillWidth: true
@@ -81,6 +63,7 @@ Item {
             PlasmaComponents3.ToolButton {
                 icon.name: "internet-web-browser-symbolic"
                 display: PlasmaComponents3.AbstractButton.IconOnly
+                visible: full.usage.claudeOn
                 text: i18nc("@action:button", "Open the claude.ai usage page")
                 onClicked: Qt.openUrlExternally("https://claude.ai/settings/usage")
                 PlasmaComponents3.ToolTip.text: text
@@ -100,31 +83,77 @@ Item {
             visible: !full.usage.emptyState
             spacing: Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing
 
-            // Keyed by count: delegates survive value changes and are only rebuilt
-            // when rows are added or removed, never during a layout pass.
+            // One section per provider. Keyed by count, so value changes never
+            // rebuild the delegates, only a provider appearing or going away does.
             Repeater {
-                model: full.usage.rows.length
-                delegate: Item {
-                    id: slot
+                model: full.usage.sections.length
+                delegate: ColumnLayout {
+                    id: section
                     required property int index
-                    readonly property var row: full.usage.rows[index] ?? null
+                    readonly property var info: full.usage.sections[index] ?? null
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: delegate.implicitHeight
-                    implicitHeight: delegate.implicitHeight
+                    spacing: Kirigami.Units.largeSpacing
 
-                    BarDelegate {
-                        id: delegate
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        opacity: full.usage.dimBars ? 0.6 : 1
-                        label: slot.row ? slot.row.label : ""
-                        percent: slot.row ? slot.row.percent : 0
-                        percentText: slot.row ? slot.row.percentText : ""
-                        level: slot.row ? slot.row.level : 0
-                        leftText: slot.row ? slot.row.leftText : ""
-                        rightText: slot.row ? slot.row.rightText : ""
+                    Kirigami.Separator {
+                        Layout.fillWidth: true
+                        visible: section.index > 0
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing
+
+                        Kirigami.Icon {
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                            source: section.info ? section.info.icon : ""
+                            isMask: false
+                        }
+                        Kirigami.Heading {
+                            level: 5
+                            text: section.info ? section.info.title : ""
+                            font.weight: Font.DemiBold
+                            textFormat: Text.PlainText
+                        }
+                        Rectangle {
+                            visible: section.info !== null && section.info.plan !== ""
+                            implicitWidth: planLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
+                            implicitHeight: planLabel.implicitHeight + 2
+                            radius: height / 2
+                            color: "transparent"
+                            border.width: 1
+                            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.2)
+
+                            PlasmaComponents3.Label {
+                                id: planLabel
+                                anchors.centerIn: parent
+                                text: section.info ? section.info.plan : ""
+                                textFormat: Text.PlainText
+                                font: Kirigami.Theme.smallFont
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    Repeater {
+                        model: section.info ? section.info.rows.length : 0
+                        delegate: BarDelegate {
+                            id: delegate
+                            required property int index
+                            readonly property var row: section.info.rows[index] ?? null
+                            Layout.fillWidth: true
+                            opacity: full.usage.dimBars ? 0.6 : 1
+                            iconSource: row ? row.icon : ""
+                            label: row ? row.label : ""
+                            percent: row ? row.percent : 0
+                            percentText: row ? row.percentText : ""
+                            level: row ? row.level : 0
+                            leftText: row ? row.leftText : ""
+                            rightText: row ? row.rightText : ""
+                        }
                     }
                 }
             }

@@ -63,10 +63,10 @@ func TestDocRoot(t *testing.T) {
 		names = append(names, command.Name())
 	}
 
-	assert.ElementsMatch(t, []string{"serve", "status", "demo", "notify-test", "version"}, names)
+	assert.ElementsMatch(t, []string{"agy-poll", "serve", "status", "demo", "notify-test", "version"}, names)
 
 	for _, flag := range []string{
-		"mode", "interval", "idle-interval", "notify", "notify-auth", "log-level", "claude-config-dir", "state-dir",
+		"mode", "interval", "idle-interval", "notify", "notify-auth", "claude", "gemini", "log-level", "claude-config-dir", "state-dir",
 	} {
 		assert.NotNil(t, root.PersistentFlags().Lookup(flag), flag)
 	}
