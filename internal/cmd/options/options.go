@@ -54,11 +54,23 @@ type Options struct {
 	// Hidden is the --hidden value, a comma-separated list of bar IDs.
 	Hidden string
 
+	// Panel is the --panel value, a comma-separated list of bar IDs.
+	Panel string
+
 	// Claude is the --claude value.
 	Claude bool
 
 	// Gemini is the --gemini value.
 	Gemini bool
+
+	// CodexMode is the --codex-mode value.
+	CodexMode string
+
+	// CodexInterval is the --codex-interval value.
+	CodexInterval time.Duration
+
+	// Codex is the --codex value.
+	Codex bool
 }
 
 // Resolve turns flags, environment, the settings file, and defaults into
@@ -91,10 +103,14 @@ const (
 	flagNotify          = "notify"
 	flagNotifyAuth      = "notify-auth"
 	flagHidden          = "hidden"
+	flagPanel           = "panel"
 	flagGeminiMode      = "gemini-mode"
 	flagGeminiInterval  = "gemini-interval"
 	flagClaude          = "claude"
 	flagGemini          = "gemini"
+	flagCodexMode       = "codex-mode"
+	flagCodexInterval   = "codex-interval"
+	flagCodex           = "codex"
 	flagLogLevel        = "log-level"
 	flagClaudeConfigDir = "claude-config-dir"
 	flagStateDir        = "state-dir"
@@ -113,9 +129,13 @@ var settings = []setting{
 	{apply: applyNotifyAuth, flag: flagNotifyAuth, env: config.EnvNotifyAuth, key: config.KeyNotifyAuth},
 	{apply: applyGeminiMode, flag: flagGeminiMode, env: config.EnvGeminiMode, key: config.KeyGeminiMode},
 	{apply: applyGeminiInterval, flag: flagGeminiInterval, env: config.EnvGeminiInterval, key: config.KeyGeminiInterval},
+	{apply: applyCodexMode, flag: flagCodexMode, env: config.EnvCodexMode, key: config.KeyCodexMode},
+	{apply: applyCodexInterval, flag: flagCodexInterval, env: config.EnvCodexInterval, key: config.KeyCodexInterval},
 	{apply: applyHidden, flag: flagHidden, env: config.EnvHidden, key: config.KeyHidden},
+	{apply: applyPanel, flag: flagPanel, env: config.EnvPanel, key: config.KeyPanel},
 	{apply: applyClaude, flag: flagClaude, env: config.EnvClaude, key: config.KeyClaude},
 	{apply: applyGemini, flag: flagGemini, env: config.EnvGemini, key: config.KeyGemini},
+	{apply: applyCodex, flag: flagCodex, env: config.EnvCodex, key: config.KeyCodex},
 	{apply: applyLogLevel, flag: flagLogLevel, env: config.EnvLogLevel, key: config.KeyLogLevel},
 	{
 		apply: applyClaudeConfigDir, flag: flagClaudeConfigDir,
@@ -142,8 +162,12 @@ func New() *Options {
 		GeminiMode:      string(config.ModePoll),
 		GeminiInterval:  config.DefaultGeminiInterval,
 		Hidden:          "",
+		Panel:           "",
 		Claude:          true,
 		Gemini:          false,
+		CodexMode:       string(config.ModePoll),
+		CodexInterval:   config.DefaultCodexInterval,
+		Codex:           false,
 	}
 }
 
@@ -170,12 +194,20 @@ func BindPersistent(command *cobra.Command, opts *Options) {
 		"Antigravity data source: poll to run agy, or cache-only to never run it ($"+config.EnvGeminiMode+")")
 	flags.DurationVar(&opts.GeminiInterval, flagGeminiInterval, opts.GeminiInterval,
 		"how often agy is asked, at least 5m ($"+config.EnvGeminiInterval+")")
+	flags.StringVar(&opts.CodexMode, flagCodexMode, opts.CodexMode,
+		"ChatGPT data source: poll to run codex, or cache-only to never run it ($"+config.EnvCodexMode+")")
+	flags.DurationVar(&opts.CodexInterval, flagCodexInterval, opts.CodexInterval,
+		"how often codex is asked, at least 5m ($"+config.EnvCodexInterval+")")
 	flags.StringVar(&opts.Hidden, flagHidden, opts.Hidden,
 		"IDs of bars to hide, separated by commas ($"+config.EnvHidden+")")
+	flags.StringVar(&opts.Panel, flagPanel, opts.Panel,
+		"IDs of the bars to show in the panel, in order, at most 2, separated by commas ($"+config.EnvPanel+")")
 	flags.BoolVar(&opts.Claude, flagClaude, opts.Claude,
 		"show Claude Code's usage ($"+config.EnvClaude+")")
 	flags.BoolVar(&opts.Gemini, flagGemini, opts.Gemini,
 		"show Antigravity (agy) usage, which `clankerwatch agy-poll` collects ($"+config.EnvGemini+")")
+	flags.BoolVar(&opts.Codex, flagCodex, opts.Codex,
+		"show ChatGPT (Codex) usage, which `clankerwatch codex-poll` collects ($"+config.EnvCodex+")")
 	flags.StringVar(&opts.LogLevel, flagLogLevel, opts.LogLevel,
 		"debug, info, warn, or error ($"+config.EnvLogLevel+")")
 	flags.StringVar(&opts.ClaudeConfigDir, flagClaudeConfigDir, opts.ClaudeConfigDir,
@@ -425,6 +457,20 @@ func applyHidden(cfg *config.Config, value string) error {
 	return nil
 }
 
+// applyPanel sets the bars shown in the panel.
+//
+// Parameters:
+//   - cfg: the settings to update.
+//   - value: bar IDs separated by commas.
+//
+// Returns:
+//   - error: always nil.
+func applyPanel(cfg *config.Config, value string) error {
+	cfg.Panel = config.NormalizePanel(strings.Split(value, ","))
+
+	return nil
+}
+
 // applyClaude toggles the Claude Code source.
 //
 // Parameters:
@@ -529,6 +575,56 @@ func parseDuration(value string, target *time.Duration) error {
 	}
 
 	*target = parsed
+
+	return nil
+}
+
+// applyCodexMode sets how ChatGPT's usage is collected.
+//
+// Parameters:
+//   - cfg: the settings to update.
+//   - value: poll or cache-only.
+//
+// Returns:
+//   - error: the parse error.
+func applyCodexMode(cfg *config.Config, value string) error {
+	mode, err := config.ParseCodexMode(value)
+	if err != nil {
+		return fmt.Errorf("parse codex mode: %w", err)
+	}
+
+	cfg.CodexMode = mode
+
+	return nil
+}
+
+// applyCodexInterval sets how often codex is asked.
+//
+// Parameters:
+//   - cfg: the settings to update.
+//   - value: a duration such as 10m.
+//
+// Returns:
+//   - error: the parse error.
+func applyCodexInterval(cfg *config.Config, value string) error {
+	return parseDuration(value, &cfg.CodexInterval)
+}
+
+// applyCodex toggles the Codex source.
+//
+// Parameters:
+//   - cfg: the settings to update.
+//   - value: a boolean.
+//
+// Returns:
+//   - error: the parse error.
+func applyCodex(cfg *config.Config, value string) error {
+	enabled, err := strconv.ParseBool(value)
+	if err != nil {
+		return fmt.Errorf("parse boolean: %w", err)
+	}
+
+	cfg.Codex = enabled
 
 	return nil
 }

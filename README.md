@@ -8,7 +8,7 @@
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue" alt="License: AGPL-3.0-or-later"></a>
 </p>
 
-<p><strong>AI subscription usage in the KDE Plasma panel: Claude Code and Antigravity (agy), together or on their own.</strong></p>
+<p><strong>AI subscription usage in the KDE Plasma panel: Claude Code, Antigravity (agy), and ChatGPT (Codex), in any combination.</strong></p>
 
 <p>
   <a href="https://ciberkids.github.io/clankerwatch/">Documentation</a> ·
@@ -20,7 +20,7 @@
 </div>
 
 > [!NOTE]
-> This is a fork of [nicholas-fedor/clankerwatch](https://github.com/nicholas-fedor/clankerwatch) that adds Antigravity (Gemini) usage. The Claude Code side is unchanged upstream behavior. The name, the D-Bus name, and the Go module path are kept from upstream so the fork stays easy to merge. Releases, signatures, and the hosted documentation belong to upstream; this fork ships no release packages, so you build it yourself.
+> This is a fork of [nicholas-fedor/clankerwatch](https://github.com/nicholas-fedor/clankerwatch) that adds Antigravity (Gemini) and ChatGPT (Codex) usage. The Claude Code side is unchanged upstream behavior. The name, the D-Bus name, and the Go module path are kept from upstream so the fork stays easy to merge. Releases, signatures, and the hosted documentation belong to upstream; this fork ships no release packages, so you build it yourself.
 
 ## Overview
 
@@ -33,18 +33,19 @@ Clanker Watch is a KDE Plasma widget that shows how much of your AI subscription
 | --- | --- | --- |
 | **Claude Code** | Claude Code's own login and cached usage, read-only. Asks Anthropic's usage endpoint at most every 5 minutes (**hybrid**), or never (**cache-only**). | Session, weekly, and per-model limits, plus extra usage. |
 | **Antigravity (agy)** | `agy -p "/usage"`, run by a separate timer, never by the daemon. | The 5-hour and weekly limit of each model group. |
+| **ChatGPT (Codex)** | `codex app-server`, asked by a separate timer, never by the daemon. | The 5-hour and weekly windows on Plus and Pro, or the credit limit on Business. |
 
 Each provider is switched on or off on its own. At least one must stay on.
 
 ## Quickstart
 
 1. [Build and install it](#installation) with `task install`.
-2. Only for Antigravity: set `gemini: true` in `~/.config/clankerwatch/config.yaml` (or tick it in the widget settings) and run `systemctl --user enable --now clankerwatch-agy.timer`.
+2. Only for Antigravity and ChatGPT: set `gemini: true` and/or `codex: true` in `~/.config/clankerwatch/config.yaml` (or tick them in the widget settings) and run `systemctl --user enable --now clankerwatch-agy.timer` and/or `systemctl --user enable --now clankerwatch-codex.timer`.
 3. Right-click the panel, choose **Add Widgets**, and add **Clanker Watch**. The widget starts its background service on its own.
 
 ## Installation
 
-Requirements: KDE Plasma 6.4 or later, a systemd user session, and Linux on `amd64` or `arm64`. Claude Code signed in with a Claude subscription for the Claude section, and the `agy` CLI (on `PATH` or in `~/.local/bin`) for the Antigravity section.
+Requirements: KDE Plasma 6.4 or later, a systemd user session, and Linux on `amd64` or `arm64`. Claude Code signed in with a Claude subscription for the Claude section, the `agy` CLI (on `PATH` or in `~/.local/bin`) for the Antigravity section, and the `codex` CLI, signed in, for the ChatGPT section.
 
 ### From source
 
@@ -68,7 +69,7 @@ The packages are unsigned, so your package manager needs to be told to accept th
 
 ## Usage
 
-- With both providers on, the panel shows the first limit of each. With one provider on, it shows that provider's first two limits, for Claude usually the 5-hour session and the weekly limit.
+- You choose what the panel shows: tick up to two limits under **In the panel** in the settings. With none ticked, the panel shows the first limit of the first two providers (Claude, then Antigravity, then ChatGPT), or the first two limits of a single provider. The popup always lists everything.
 - A left click opens the popup with every limit, its reset time, and extra usage. A middle click asks for a refresh.
 - Bars turn to the theme's warning and critical colors at the alert thresholds, 80% and 95% by default, and a desktop notification fires when usage crosses them.
 - Fonts and colors follow your Plasma theme.
@@ -90,7 +91,12 @@ gemini: false        # show Antigravity (agy) usage
 geminiMode: poll     # poll, or cache-only to never run agy
 geminiInterval: 10m  # how often agy is asked, at least 5m
 
-hidden: []           # bar ids to hide, for example ['agy:3p-weekly']
+codex: false         # show ChatGPT (Codex) usage
+codexMode: poll      # poll, or cache-only to never run codex
+codexInterval: 10m   # how often codex is asked, at least 5m
+
+hidden: []           # bar ids to hide, for example ['agy:3p-weekly', 'codex:spend']
+panel: []            # up to two bar ids for the panel, for example [session, 'codex:spend']
 ```
 
 See the [configuration guide](docs/content/configuration/_index.md) for every setting.
@@ -100,6 +106,8 @@ See the [configuration guide](docs/content/configuration/_index.md) for every se
 **Claude Code.** In the default **hybrid** mode, the daemon reads Claude Code's login from `~/.claude/.credentials.json` without ever writing it, and never refreshes the token, because a refresh would sign Claude Code out. It identifies itself honestly, sends the token only to `api.anthropic.com`, and backs off when the endpoint rate limits it.
 
 **Antigravity.** The daemon never runs `agy`. A separate timer, `clankerwatch-agy.timer`, runs `clankerwatch agy-poll` in its own sandbox. That command asks agy for `/usage` no more often than `geminiInterval`, and writes `~/.local/state/clankerwatch/agy-usage.json`, which the daemon reads. A failed run keeps the last good numbers and marks them stale.
+
+**ChatGPT.** The same way: `clankerwatch-codex.timer` runs `clankerwatch codex-poll`, which starts `codex app-server`, makes one read-only `account/rateLimits/read` request, and writes `~/.local/state/clankerwatch/codex-usage.json`. The account id in the answer is never stored.
 
 The widget starts no processes and never polls. Anthropic's terms do not cover personal read-only use of Claude Code's login. Hybrid mode keeps that use minimal, and **cache-only** mode avoids it entirely. See [how it works](docs/content/how-it-works/_index.md) and [security](docs/content/security/_index.md) for the details.
 

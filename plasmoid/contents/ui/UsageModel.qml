@@ -29,14 +29,23 @@ QtObject {
     // Older daemons send neither field, and then only Claude is shown.
     readonly property bool claudeOn: snapshot ? snapshot.claude !== false : true
     readonly property bool geminiOn: snapshot ? snapshot.gemini === true : false
-    readonly property string geminiNote: {
-        if (!geminiOn || !claudeOn || !snapshot || snapshot.geminiStatus === "ok") {
+    readonly property bool codexOn: snapshot ? snapshot.codex === true : false
+    // The provider that stands in for Claude's wording when Claude is off.
+    readonly property string leadName: geminiOn ? i18n("Antigravity") : i18n("ChatGPT")
+    // A short note on the Antigravity and ChatGPT sources that are not healthy,
+    // for the footer while Claude is on.
+    readonly property string geminiNote: sourceNote(geminiOn, snapshot ? snapshot.geminiStatus : "", i18n("Antigravity"))
+    readonly property string codexNote: sourceNote(codexOn, snapshot ? snapshot.codexStatus : "", i18n("ChatGPT"))
+    readonly property string otherNotes: [geminiNote, codexNote].filter(n => n !== "").join(" · ")
+
+    function sourceNote(on: bool, state: string, name: string): string {
+        if (!on || !claudeOn || !snapshot) {
             return "";
         }
-        switch (snapshot.geminiStatus) {
-        case "stale": return i18n("Antigravity data is stale");
-        case "no_data": return i18n("Antigravity: no data yet");
-        case "error": return i18n("Antigravity: last check failed");
+        switch (state) {
+        case "stale": return i18n("%1 data is stale", name);
+        case "no_data": return i18n("%1: no data yet", name);
+        case "error": return i18n("%1: last check failed", name);
         }
         return "";
     }
@@ -45,6 +54,7 @@ QtObject {
     readonly property var providers: ({
         "claude": { title: i18n("Claude Code"), icon: Qt.resolvedUrl("../images/claude.svg") },
         "antigravity": { title: i18n("Antigravity"), icon: Qt.resolvedUrl("../images/antigravity.svg") },
+        "codex": { title: i18n("ChatGPT"), icon: Qt.resolvedUrl("../images/codex.svg") },
     })
 
     function providerOf(b: var): string {
@@ -114,10 +124,24 @@ QtObject {
     readonly property var panelBars: {
         const trusted = hasData && status !== "logged_out" && status !== "auth_error";
         const all = trusted ? snapshot.bars.filter(b => !b.credit) : [];
-        const claude = all.filter(b => b.group !== "gemini");
-        const gemini = all.filter(b => b.group === "gemini");
-        // With both sources on, the two panel rows are one limit of each.
-        const bars = claude.length > 0 && gemini.length > 0 ? [claude[0], gemini[0]] : all.slice(0, 2);
+        // The user's own choice comes first, when any of it can be shown.
+        const chosen = (snapshot ? (snapshot.panel ?? []) : [])
+            .map(id => all.find(b => b.id === id)).filter(b => b !== undefined);
+        if (chosen.length > 0) {
+            return chosen.slice(0, 2).map(b => panelEntry(b));
+        }
+        // With several providers, the two panel rows are the first limit of
+        // the first two providers. With one, they are its first two limits.
+        const firsts = [];
+        const seen = {};
+        for (const b of all) {
+            const p = providerOf(b);
+            if (!seen[p]) {
+                seen[p] = true;
+                firsts.push(b);
+            }
+        }
+        const bars = firsts.length > 1 ? firsts.slice(0, 2) : all.slice(0, 2);
         return bars.length > 0 ? bars.map(b => panelEntry(b))
                                : [{ short: "7d", percent: 0, percentText: "–", level: 0 }];
     }
@@ -139,14 +163,14 @@ QtObject {
                      button: "" };
         case "no_data":
             if (!claudeOn) {
-                return { title: i18n("No Antigravity usage yet"), body: snapshot.message, button: "" };
+                return { title: i18n("No %1 usage yet", leadName), body: snapshot.message, button: "" };
             }
             return { title: i18n("No usage data yet"),
                      body: i18n("Cache-only mode shows what Claude Code saved. Open /usage in Claude Code once."),
                      button: "" };
         case "error":
             if (!claudeOn && snapshot.bars.length === 0) {
-                return { title: i18n("Antigravity usage unavailable"), body: snapshot.message, button: "" };
+                return { title: i18n("%1 usage unavailable", leadName), body: snapshot.message, button: "" };
             }
             break;
         }
@@ -161,16 +185,16 @@ QtObject {
         case "not_running": return i18n("Service unavailable");
         case "logged_out": return i18n("No credentials found");
         case "auth_error": return i18n("Login rejected");
-        case "no_data": return claudeOn ? i18n("Waiting for Claude Code") : i18n("Waiting for Antigravity");
+        case "no_data": return claudeOn ? i18n("Waiting for Claude Code") : i18n("Waiting for %1", leadName);
         case "starting": return i18n("Starting");
         case "token_expired": return i18n("Paused until Claude Code is used again");
         case "rate_limited": return i18n("Rate limited · data from %1", ago(ageMs));
         case "offline": return i18n("Offline · data from %1", ago(ageMs));
         case "error": return claudeOn ? i18n("Usage endpoint error · data from %1", ago(ageMs))
-                                      : i18n("Antigravity check failed · data from %1", ago(ageMs));
+                                      : i18n("%1 check failed · data from %2", leadName, ago(ageMs));
         }
         const base = ageMs < 60000 ? i18n("Updated just now") : i18n("Updated %1", ago(ageMs));
-        return geminiNote !== "" ? i18n("%1 · %2", base, geminiNote) : base;
+        return otherNotes !== "" ? i18n("%1 · %2", base, otherNotes) : base;
     }
 
     readonly property string footerRight: {

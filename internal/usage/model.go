@@ -38,7 +38,7 @@ type Bar struct {
 	Percent float64
 
 	// Provider is whose limit this is: empty or "claude" for Claude Code,
-	// "antigravity" for agy.
+	// "antigravity" for agy, "codex" for ChatGPT.
 	Provider string
 
 	// Headline marks the bar a single-value indicator shows.

@@ -222,6 +222,8 @@ tasks:
       - "{{.RENDER}} build/package/systemd/clankerwatch.service > {{.UNITDIR}}/clankerwatch.service"
       - "{{.RENDER}} build/package/systemd/clankerwatch-agy.service > {{.UNITDIR}}/clankerwatch-agy.service"
       - "{{.RENDER}} build/package/systemd/clankerwatch-agy.timer > {{.UNITDIR}}/clankerwatch-agy.timer"
+      - "{{.RENDER}} build/package/systemd/clankerwatch-codex.service > {{.UNITDIR}}/clankerwatch-codex.service"
+      - "{{.RENDER}} build/package/systemd/clankerwatch-codex.timer > {{.UNITDIR}}/clankerwatch-codex.timer"
       - "{{.RENDER}} build/package/dbus/{{.BUS_NAME}}.service > {{.DBUSDIR}}/{{.BUS_NAME}}.service"
       - "[ -f {{.APPCONFDIR}}/config.yaml ] || install -m0600 build/package/config.example.yaml {{.APPCONFDIR}}/config.yaml"
       - systemctl --user daemon-reload
@@ -253,7 +255,10 @@ tasks:
         ignore_error: true
       - cmd: systemctl --user disable --now clankerwatch-agy.timer
         ignore_error: true
+      - cmd: systemctl --user disable --now clankerwatch-codex.timer
+        ignore_error: true
       - rm -f {{.UNITDIR}}/clankerwatch-agy.service {{.UNITDIR}}/clankerwatch-agy.timer
+      - rm -f {{.UNITDIR}}/clankerwatch-codex.service {{.UNITDIR}}/clankerwatch-codex.timer
       - rm -f {{.BINDIR}}/clankerwatch {{.UNITDIR}}/clankerwatch.service {{.DBUSDIR}}/{{.BUS_NAME}}.service
       - cmd: kpackagetool6 -t Plasma/Applet -r {{.APPLET_ID}}
         ignore_error: true

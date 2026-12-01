@@ -45,6 +45,16 @@ type snapshot struct {
 	GeminiMessage     string `json:"geminiMessage"`
 	GeminiFetchedAtMs int64  `json:"geminiFetchedAtMs"`
 
+	// Codex and the Codex fields describe the codex cache, the same way.
+	Codex            bool   `json:"codex"`
+	CodexStatus      string `json:"codexStatus"`
+	CodexMessage     string `json:"codexMessage"`
+	CodexFetchedAtMs int64  `json:"codexFetchedAtMs"`
+
+	// Panel is the user's choice of the bars to show in the panel, in order,
+	// or empty when the widget picks them itself.
+	Panel []string `json:"panel"`
+
 	// Available lists every bar, including hidden ones, for the settings page.
 	Available []availableJSON `json:"available"`
 }

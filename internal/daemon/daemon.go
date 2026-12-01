@@ -17,6 +17,7 @@ import (
 	"github.com/nicholas-fedor/clankerwatch/internal/agy"
 	"github.com/nicholas-fedor/clankerwatch/internal/bus"
 	"github.com/nicholas-fedor/clankerwatch/internal/claudecode"
+	"github.com/nicholas-fedor/clankerwatch/internal/codex"
 	"github.com/nicholas-fedor/clankerwatch/internal/config"
 	"github.com/nicholas-fedor/clankerwatch/internal/engine"
 	"github.com/nicholas-fedor/clankerwatch/internal/notify"
@@ -419,6 +420,10 @@ func localDeps(cfg config.Config, paths claudecode.Paths, log Logger, version st
 
 	if cfg.Gemini {
 		deps.Gemini = agy.FileSource{Path: cfg.GeminiFile()}
+	}
+
+	if cfg.Codex {
+		deps.Codex = codex.FileSource{Path: cfg.CodexFile()}
 	}
 
 	if cfg.Claude && cfg.Mode == config.ModeHybrid {

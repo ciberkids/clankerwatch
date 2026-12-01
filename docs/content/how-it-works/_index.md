@@ -159,6 +159,12 @@ Times are milliseconds since the Unix epoch, and `0` means none. No field change
 | `critAt` | number | The critical color threshold in percent |
 | `bars` | array | The limits, in the order Claude Code's `/usage` shows them |
 | `extraUsage` | object or null | Extra usage, when the plan has it |
+| `claude`, `gemini`, `codex` | boolean | Which providers are switched on |
+| `geminiStatus`, `codexStatus` | string | That provider's state: `off`, `ok`, `stale`, `error`, or `no_data` |
+| `geminiMessage`, `codexMessage` | string | Why a provider is not `ok`, or empty |
+| `geminiFetchedAtMs`, `codexFetchedAtMs` | number | When that provider's numbers were collected |
+| `panel` | array | The ids the user chose for the panel, empty when the widget picks |
+| `available` | array | Every limit, hidden or not, for the settings page |
 
 Each entry in `bars`:
 
@@ -167,6 +173,7 @@ Each entry in `bars`:
 | `id` | string | A stable identifier, such as `session` |
 | `kind` | string | The server's kind: `session`, `weekly_all`, `weekly_scoped`, or `credit` |
 | `group` | string | The server's grouping, such as `session` or `weekly` |
+| `provider` | string | Whose limit it is: `claude`, `antigravity`, or `codex` |
 | `label` | string | The long label, such as "Current week (all models)" |
 | `short` | string | The panel label, such as `7d` |
 | `percent` | number | The percentage used, which can exceed 100 |
@@ -193,15 +200,20 @@ Each entry in `bars`:
 | `notifyAuth` | boolean | Whether the login alert is on |
 | `geminiMode` | string | `poll` or `cache-only` |
 | `geminiIntervalSeconds` | number | The interval between agy runs |
+| `codexMode` | string | `poll` or `cache-only` |
+| `codexIntervalSeconds` | number | The interval between codex runs |
+| `minCodexIntervalSeconds` | number | The shortest allowed interval, `300` |
 | `minGeminiIntervalSeconds` | number | The shortest allowed interval, `300` |
 | `hidden` | array | The ids of the limits the user hid |
+| `panel` | array | The ids of the limits chosen for the panel, in order |
 | `claude` | boolean | Whether Claude Code's usage is shown |
 | `gemini` | boolean | Whether Antigravity's usage is shown |
+| `codex` | boolean | Whether ChatGPT's usage is shown |
 | `locked` | object | Each key an environment variable or flag holds, mapped to that source, such as `{"interval": "CLANKERWATCH_INTERVAL"}` |
 | `file` | string | The settings file path |
 | `editable` | boolean | `false` when the daemon cannot change settings, such as in demo mode |
 
-`SetSettings` takes a JSON object with any of `mode`, `intervalSeconds`, `idleIntervalSeconds`, `notify`, `notifyAuth`, `hidden`, `claude`, `gemini`, `geminiMode`, and `geminiIntervalSeconds`. Absent fields stay unchanged, and unknown fields are rejected:
+`SetSettings` takes a JSON object with any of `mode`, `intervalSeconds`, `idleIntervalSeconds`, `notify`, `notifyAuth`, `hidden`, `panel`, `claude`, `gemini`, `geminiMode`, `geminiIntervalSeconds`, `codex`, `codexMode`, and `codexIntervalSeconds`. Absent fields stay unchanged, and unknown fields are rejected:
 
 ```bash
 busctl --user call com.nickfedor.ClankerWatch1 \

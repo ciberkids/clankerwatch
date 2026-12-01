@@ -63,7 +63,7 @@ func TestDocRoot(t *testing.T) {
 		names = append(names, command.Name())
 	}
 
-	assert.ElementsMatch(t, []string{"agy-poll", "serve", "status", "demo", "notify-test", "version"}, names)
+	assert.ElementsMatch(t, []string{"agy-poll", "codex-poll", "serve", "status", "demo", "notify-test", "version"}, names)
 
 	for _, flag := range []string{
 		"mode", "interval", "idle-interval", "notify", "notify-auth", "claude", "gemini", "log-level", "claude-config-dir", "state-dir",

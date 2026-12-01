@@ -11,12 +11,15 @@
 # cache-only: never read credentials or use the network.
 #mode: hybrid
 
-# Which usage to show. Either one, or both; at least one must be on.
-# Gemini means Antigravity (agy). It is collected by a separate timer, because
-# agy cannot run inside the daemon's sandbox. Enable that timer once with:
+# Which usage to show. Any combination; at least one must be on.
+# Gemini means Antigravity (agy) and codex means ChatGPT (the Codex CLI). Each
+# is collected by a separate timer, because neither can run inside the daemon's
+# sandbox. Enable the timer once with:
 #   systemctl --user enable --now clankerwatch-agy.timer
+#   systemctl --user enable --now clankerwatch-codex.timer
 #claude: true
 #gemini: false
+#codex: false
 
 # How Antigravity's usage is collected. poll runs agy through the collector
 # timer; cache-only never runs agy and shows the last numbers it collected.
@@ -25,10 +28,20 @@
 #geminiMode: poll
 #geminiInterval: 10m
 
+# The same for ChatGPT: codexMode is poll or cache-only, and codexInterval is
+# how often codex is asked, at least 5m.
+#codexMode: poll
+#codexInterval: 10m
+
 # Bars to hide, by id. The settings page lists every bar with a check box;
-# ids look like agy:gemini-5h for Antigravity and session or weekly_all for
+# ids look like agy:gemini-5h for Antigravity, codex:spend for ChatGPT, and session or weekly_all for
 # Claude. Hidden bars neither show nor alert.
 #hidden: []
+
+# Which limits the panel shows, by id, in order, at most two. Leave it empty
+# to let the widget pick: the first limit of each provider, or the first two of
+# a single one. The popup always lists every limit that is not hidden.
+#panel: []
 
 # Polling interval while Claude Code is active (minimum 2m) and while idle.
 # The idle interval cannot be shorter than the active one.

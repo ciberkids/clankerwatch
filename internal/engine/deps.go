@@ -30,6 +30,9 @@ type Deps struct {
 	// Gemini reads the agy usage cache, or is nil when Gemini is off.
 	Gemini GeminiSource
 
+	// Codex reads the codex usage cache, or is nil when Codex is off.
+	Codex CodexSource
+
 	// Notifier sends alerts, or is nil.
 	Notifier Notifier
 
@@ -63,14 +66,23 @@ type Options struct {
 	// GeminiInterval is how often agy is asked; the cache is stale after a few.
 	GeminiInterval time.Duration
 
+	// CodexInterval is how often codex is asked; the cache is stale after a few.
+	CodexInterval time.Duration
+
 	// Hidden lists the IDs of bars that are not shown and never alert.
 	Hidden []string
+
+	// Panel lists the IDs of the bars chosen for the panel, in order.
+	Panel []string
 
 	// Claude shows Claude Code's usage.
 	Claude bool
 
 	// Gemini shows Antigravity's usage.
 	Gemini bool
+
+	// Codex shows ChatGPT's usage.
+	Codex bool
 }
 
 // OptionsFrom derives engine options from the daemon config.
@@ -92,7 +104,10 @@ func OptionsFrom(cfg config.Config) Options {
 		NotifyAuth:     cfg.NotifyAuth,
 		GeminiInterval: cfg.GeminiInterval,
 		Hidden:         cfg.Hidden,
+		Panel:          cfg.Panel,
 		Claude:         cfg.Claude,
 		Gemini:         cfg.Gemini,
+		Codex:          cfg.Codex,
+		CodexInterval:  cfg.CodexInterval,
 	}
 }

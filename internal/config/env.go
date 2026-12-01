@@ -35,6 +35,18 @@ const (
 	// EnvGeminiInterval sets how often agy is asked.
 	EnvGeminiInterval = "CLANKERWATCH_GEMINI_INTERVAL"
 
+	// EnvCodex toggles the Codex (ChatGPT) source.
+	EnvCodex = "CLANKERWATCH_CODEX"
+
+	// EnvCodexMode sets how ChatGPT's usage is collected.
+	EnvCodexMode = "CLANKERWATCH_CODEX_MODE"
+
+	// EnvCodexInterval sets how often codex is asked.
+	EnvCodexInterval = "CLANKERWATCH_CODEX_INTERVAL"
+
+	// EnvPanel lists the IDs of the bars to show in the panel, separated by commas.
+	EnvPanel = "CLANKERWATCH_PANEL"
+
 	// EnvHidden lists the IDs of bars to hide, separated by commas.
 	EnvHidden = "CLANKERWATCH_HIDDEN"
 

@@ -29,22 +29,30 @@ KCM.SimpleKCM {
     property var available: []
     // The ids unticked in the list of limits.
     property var hiddenIds: []
+    // The ids ticked for the panel, in the order they were ticked. Empty lets
+    // the widget choose.
+    property var panelIds: []
+    readonly property int maxPanel: 2
 
     readonly property bool running: watcher.registered
     readonly property bool editable: running && settings !== null && settings.editable
     readonly property var patch: buildPatch()
     readonly property string thresholdError: notifyEnabled.checked ? validateThresholds(thresholdsField.text) : ""
-    readonly property string sourceError: !claudeBox.checked && !geminiBox.checked
+    readonly property string sourceError: !claudeBox.checked && !geminiBox.checked && !codexBox.checked
         ? i18n("Turn on at least one source.") : ""
     readonly property bool unsavedChanges: editable && Object.keys(patch).length > 0
 
     // Keys the page edits, for the locked-settings message.
     readonly property var labels: ({
         hidden: i18n("Limits to show"),
+        panel: i18n("Limits in the panel"),
         claude: i18n("Claude Code"),
         gemini: i18n("Antigravity"),
         geminiMode: i18n("Antigravity data source"),
         geminiInterval: i18n("Antigravity interval"),
+        codex: i18n("ChatGPT"),
+        codexMode: i18n("ChatGPT data source"),
+        codexInterval: i18n("ChatGPT interval"),
         mode: i18n("Data source"),
         interval: i18n("Active interval"),
         idleInterval: i18n("Idle interval"),
@@ -67,8 +75,9 @@ KCM.SimpleKCM {
 
     // The available bars grouped by provider, for the list of limits.
     readonly property var limitGroups: {
-        const names = { claude: i18n("Claude Code"), antigravity: i18n("Antigravity") };
-        const icons = { claude: Qt.resolvedUrl("../images/claude.svg"), antigravity: Qt.resolvedUrl("../images/antigravity.svg") };
+        const names = { claude: i18n("Claude Code"), antigravity: i18n("Antigravity"), codex: i18n("ChatGPT") };
+        const icons = { claude: Qt.resolvedUrl("../images/claude.svg"), antigravity: Qt.resolvedUrl("../images/antigravity.svg"),
+                        codex: Qt.resolvedUrl("../images/codex.svg") };
         const out = [];
         const byProvider = {};
         for (const b of available) {
@@ -86,6 +95,11 @@ KCM.SimpleKCM {
     function setHidden(id: string, hide: bool) {
         const rest = hiddenIds.filter(h => h !== id);
         hiddenIds = hide ? rest.concat([id]) : rest;
+    }
+
+    function setPanel(id: string, on: bool) {
+        const rest = panelIds.filter(p => p !== id);
+        panelIds = on ? rest.concat([id]) : rest;
     }
 
     function locked(key: string): bool {
@@ -137,6 +151,18 @@ KCM.SimpleKCM {
         if (geminiBox.checked !== settings.gemini) {
             out.gemini = geminiBox.checked;
         }
+        if (codexBox.checked !== settings.codex) {
+            out.codex = codexBox.checked;
+        }
+        if (codexModeBox.currentValue !== undefined && codexModeBox.currentValue !== settings.codexMode) {
+            out.codexMode = codexModeBox.currentValue;
+        }
+        if (codexIntervalBox.value !== minutes(settings.codexIntervalSeconds)) {
+            out.codexIntervalSeconds = codexIntervalBox.value * 60;
+        }
+        if (!sameList(panelIds, settings.panel ?? [])) {
+            out.panel = panelIds.slice();
+        }
         if (!sameList(hiddenIds.slice().sort(), settings.hidden.slice().sort())) {
             out.hidden = hiddenIds.slice().sort();
         }
@@ -168,8 +194,12 @@ KCM.SimpleKCM {
     // Puts the daemon's values into the controls.
     function loadControls() {
         hiddenIds = settings.hidden ? settings.hidden.slice() : [];
+        panelIds = settings.panel ? settings.panel.slice() : [];
         claudeBox.checked = settings.claude !== false;
         geminiBox.checked = settings.gemini === true;
+        codexBox.checked = settings.codex === true;
+        codexModeBox.currentIndex = Math.max(0, codexModeBox.indexOfValue(settings.codexMode));
+        codexIntervalBox.value = minutes(settings.codexIntervalSeconds);
         modeBox.currentIndex = Math.max(0, modeBox.indexOfValue(settings.mode));
         geminiModeBox.currentIndex = Math.max(0, geminiModeBox.indexOfValue(settings.geminiMode));
         geminiIntervalBox.value = minutes(settings.geminiIntervalSeconds);
@@ -438,6 +468,59 @@ KCM.SimpleKCM {
             }
         }
 
+        // ---- ChatGPT -----------------------------------------------------
+        RowLayout {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("ChatGPT")
+
+            Kirigami.Icon {
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                source: Qt.resolvedUrl("../images/codex.svg")
+                isMask: false
+            }
+        }
+        QQC2.CheckBox {
+            id: codexBox
+            Kirigami.FormData.label: i18n("Show usage:")
+            enabled: !page.locked("codex")
+            text: i18n("Show ChatGPT (Codex) usage")
+        }
+        QQC2.ComboBox {
+            id: codexModeBox
+            Kirigami.FormData.label: i18n("Data source:")
+            enabled: codexBox.checked && !page.locked("codexMode")
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { text: i18n("Ask codex for its usage"), value: "poll" },
+                { text: i18n("Last collected numbers only"), value: "cache-only" },
+            ]
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: codexModeBox.currentValue === "cache-only"
+                ? i18n("Never runs codex. The numbers only change when you run: clankerwatch codex-poll --force")
+                : i18n("A separate timer runs codex, because it cannot run inside the daemon's sandbox. Enable it once with: systemctl --user enable --now clankerwatch-codex.timer")
+        }
+        RowLayout {
+            Kirigami.FormData.label: i18n("Ask codex every:")
+            enabled: codexBox.checked && codexModeBox.currentValue === "poll" && !page.locked("codexInterval")
+
+            QQC2.SpinBox {
+                id: codexIntervalBox
+                from: page.settings ? page.minutes(page.settings.minCodexIntervalSeconds) : 5
+                to: 1440
+            }
+            QQC2.Label {
+                text: i18np("minute", "minutes", codexIntervalBox.value)
+            }
+        }
+
         // ---- Shared ------------------------------------------------------
         Item {
             Kirigami.FormData.isSection: true
@@ -501,17 +584,47 @@ KCM.SimpleKCM {
                 }
                 Repeater {
                     model: limitGroup.modelData.bars
-                    delegate: QQC2.CheckBox {
-                        id: limitBox
+                    delegate: RowLayout {
+                        id: limitRow
                         required property var modelData
                         Layout.leftMargin: Kirigami.Units.largeSpacing
-                        enabled: !page.locked("hidden")
-                        text: limitBox.modelData.label
-                        checked: page.hiddenIds.indexOf(limitBox.modelData.id) < 0
-                        onToggled: page.setHidden(limitBox.modelData.id, !checked)
+                        spacing: Kirigami.Units.largeSpacing
+
+                        readonly property bool shown: page.hiddenIds.indexOf(limitRow.modelData.id) < 0
+                        readonly property bool inPanel: page.panelIds.indexOf(limitRow.modelData.id) >= 0
+
+                        QQC2.CheckBox {
+                            id: limitBox
+                            Layout.fillWidth: true
+                            enabled: !page.locked("hidden")
+                            text: limitRow.modelData.label
+                            checked: limitRow.shown
+                            onToggled: page.setHidden(limitRow.modelData.id, !checked)
+                        }
+                        QQC2.CheckBox {
+                            id: panelBox
+                            text: i18n("In the panel")
+                            // Two limits fit in the panel. A hidden limit cannot be in it.
+                            enabled: limitRow.shown && !page.locked("panel")
+                                && (limitRow.inPanel || page.panelIds.length < page.maxPanel)
+                            checked: limitRow.inPanel && limitRow.shown
+                            onToggled: page.setPanel(limitRow.modelData.id, checked)
+                        }
                     }
                 }
             }
+        }
+
+        QQC2.Label {
+            visible: page.limitGroups.length > 0
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: page.panelIds.length === 0
+                ? i18n("Tick up to two limits for the panel. With none ticked, the widget picks the first limit of each provider.")
+                : i18n("The panel shows the limits you ticked, in the order you ticked them. Untick them all to let the widget choose.")
         }
 
         Item {

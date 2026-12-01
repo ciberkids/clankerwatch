@@ -61,6 +61,10 @@ type Config struct {
 	// Hidden lists the IDs of bars the user chose not to see, sorted and unique.
 	Hidden []string
 
+	// Panel lists the IDs of the bars to show in the panel, in order, at most
+	// MaxPanelBars. Empty means the widget picks them itself.
+	Panel []string
+
 	// GeminiMode is how Antigravity's usage is collected: poll or cache-only.
 	GeminiMode Mode
 
@@ -70,6 +74,16 @@ type Config struct {
 	// Gemini shows Antigravity's (agy's) usage. Its numbers come from the
 	// file that `clankerwatch agy-poll` writes, never from the daemon itself.
 	Gemini bool
+
+	// CodexMode is how ChatGPT's usage is collected: poll or cache-only.
+	CodexMode Mode
+
+	// CodexInterval is how often codex is asked while Codex is on.
+	CodexInterval time.Duration
+
+	// Codex shows ChatGPT's usage through the Codex CLI. Its numbers come from
+	// the file that `clankerwatch codex-poll` writes, never from the daemon.
+	Codex bool
 }
 
 const (
@@ -91,6 +105,15 @@ const (
 
 	// DefaultGeminiInterval is how often agy is asked by default.
 	DefaultGeminiInterval = 10 * time.Minute
+
+	// MaxPanelBars is how many limits the panel has room for.
+	MaxPanelBars = 2
+
+	// MinCodexInterval is the shortest allowed interval between codex runs.
+	MinCodexInterval = 5 * time.Minute
+
+	// DefaultCodexInterval is how often codex is asked by default.
+	DefaultCodexInterval = 10 * time.Minute
 
 	// MinInterval is the shortest allowed polling interval. The usage endpoint
 	// allows only a handful of requests every few minutes.
@@ -116,6 +139,9 @@ const (
 
 	// geminiFileName is the name of the Gemini usage cache inside StateDir.
 	geminiFileName = "agy-usage.json"
+
+	// codexFileName is the name of the Codex usage cache inside StateDir.
+	codexFileName = "codex-usage.json"
 
 	// appDirName is the application's directory name under XDG directories.
 	appDirName = "clankerwatch"
@@ -143,8 +169,11 @@ var (
 	// ErrGeminiIntervalTooShort indicates an agy interval below MinGeminiInterval.
 	ErrGeminiIntervalTooShort = errors.New("gemini interval is below the minimum")
 
-	// ErrNoSource indicates that neither Claude nor Gemini is enabled.
-	ErrNoSource = errors.New("no usage source is enabled: turn on claude, gemini, or both")
+	// ErrCodexIntervalTooShort indicates a codex interval below MinCodexInterval.
+	ErrCodexIntervalTooShort = errors.New("codex interval is below the minimum")
+
+	// ErrNoSource indicates that no provider is enabled.
+	ErrNoSource = errors.New("no usage source is enabled: turn on claude, gemini, codex, or several")
 
 	// ErrNoHome indicates that neither a home directory nor CLAUDE_CONFIG_DIR is known.
 	ErrNoHome = errors.New("home directory is not set")
@@ -179,6 +208,9 @@ func Default(dirs Dirs) Config {
 		Gemini:         false,
 		GeminiMode:     ModePoll,
 		GeminiInterval: DefaultGeminiInterval,
+		Codex:          false,
+		CodexMode:      ModePoll,
+		CodexInterval:  DefaultCodexInterval,
 		ClaudeDir:      "",
 		Home:           dirs.Home,
 		StateDir:       dirs.AppStateDir(),
@@ -221,6 +253,16 @@ func ParseGeminiMode(value string) (Mode, error) {
 
 	return mode, nil
 }
+
+// ParseCodexMode validates the ChatGPT data source name.
+//
+// Parameters:
+//   - value: poll or cache-only.
+//
+// Returns:
+//   - Mode: the parsed mode.
+//   - error: ErrInvalidMode for any other value.
+func ParseCodexMode(value string) (Mode, error) { return ParseGeminiMode(value) }
 
 // NormalizeThresholds validates alert thresholds and sorts them.
 //
@@ -286,6 +328,27 @@ func NormalizeHidden(ids []string) []string {
 	return slices.Compact(out)
 }
 
+// NormalizePanel trims and de-duplicates the IDs of the bars shown in the
+// panel, keeping their order and keeping at most MaxPanelBars.
+//
+// Parameters:
+//   - ids: bar IDs in the order they should appear; blanks are dropped.
+//
+// Returns:
+//   - []string: a new list, or nil when nothing is left.
+func NormalizePanel(ids []string) []string {
+	var out []string
+
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id != "" && !slices.Contains(out, id) && len(out) < MaxPanelBars {
+			out = append(out, id)
+		}
+	}
+
+	return out
+}
+
 // ParseThresholds parses a comma-separated list of alert thresholds.
 //
 // Blank entries are skipped, duplicates are dropped, and the result is
@@ -347,6 +410,15 @@ func (c Config) GeminiFile() string {
 	return filepath.Join(c.StateDir, geminiFileName)
 }
 
+// CodexFile returns the path of the cache file that `clankerwatch codex-poll`
+// writes and the daemon reads.
+//
+// Returns:
+//   - string: codex-usage.json inside StateDir.
+func (c Config) CodexFile() string {
+	return filepath.Join(c.StateDir, codexFileName)
+}
+
 // StateFile returns the path of the daemon's state file.
 //
 // Returns:
@@ -388,7 +460,16 @@ func (c Config) Validate() error {
 		return fmt.Errorf("%w: %v < %v", ErrGeminiIntervalTooShort, c.GeminiInterval, MinGeminiInterval)
 	}
 
-	if !c.Claude && !c.Gemini {
+	_, err = ParseCodexMode(string(c.CodexMode))
+	if err != nil {
+		return err
+	}
+
+	if c.CodexInterval < MinCodexInterval {
+		return fmt.Errorf("%w: %v < %v", ErrCodexIntervalTooShort, c.CodexInterval, MinCodexInterval)
+	}
+
+	if !c.Claude && !c.Gemini && !c.Codex {
 		return ErrNoSource
 	}
 

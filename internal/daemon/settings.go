@@ -61,11 +61,26 @@ type settingsView struct {
 	// Hidden lists the IDs of bars the user chose not to see.
 	Hidden []string `json:"hidden"`
 
+	// Panel lists the IDs of the bars chosen for the panel, in order.
+	Panel []string `json:"panel"`
+
 	// Claude shows Claude Code's usage.
 	Claude bool `json:"claude"`
 
 	// Gemini shows Antigravity's usage.
 	Gemini bool `json:"gemini"`
+
+	// CodexMode is how ChatGPT's usage is collected: poll or cache-only.
+	CodexMode config.Mode `json:"codexMode"`
+
+	// CodexIntervalSeconds is the interval between codex runs.
+	CodexIntervalSeconds int64 `json:"codexIntervalSeconds"`
+
+	// MinCodexIntervalSeconds is the shortest allowed interval between codex runs.
+	MinCodexIntervalSeconds int64 `json:"minCodexIntervalSeconds"`
+
+	// Codex shows ChatGPT's usage.
+	Codex bool `json:"codex"`
 
 	// Editable is false when the daemon cannot change settings, such as in
 	// demo mode or without a settings file path.
@@ -98,11 +113,23 @@ type settingsPatch struct {
 	// Hidden lists the IDs of bars not to show.
 	Hidden *[]string `json:"hidden"`
 
+	// Panel lists the IDs of the bars to show in the panel, in order.
+	Panel *[]string `json:"panel"`
+
 	// Claude shows Claude Code's usage.
 	Claude *bool `json:"claude"`
 
 	// Gemini shows Antigravity's usage.
 	Gemini *bool `json:"gemini"`
+
+	// CodexMode is how ChatGPT's usage is collected.
+	CodexMode *string `json:"codexMode"`
+
+	// CodexIntervalSeconds is the interval between codex runs.
+	CodexIntervalSeconds *int64 `json:"codexIntervalSeconds"`
+
+	// Codex shows ChatGPT's usage.
+	Codex *bool `json:"codex"`
 }
 
 // settingsStore changes the settings file on behalf of the widget.
@@ -253,8 +280,13 @@ func (s *settingsStore) View() string {
 		GeminiIntervalSeconds:    int64(s.cfg.GeminiInterval / time.Second),
 		MinGeminiIntervalSeconds: int64(config.MinGeminiInterval / time.Second),
 		Hidden:                   hiddenOrEmpty(s.cfg.Hidden),
+		Panel:                    hiddenOrEmpty(s.cfg.Panel),
 		Claude:                   s.cfg.Claude,
 		Gemini:                   s.cfg.Gemini,
+		CodexMode:                s.cfg.CodexMode,
+		CodexIntervalSeconds:     int64(s.cfg.CodexInterval / time.Second),
+		MinCodexIntervalSeconds:  int64(config.MinCodexInterval / time.Second),
+		Codex:                    s.cfg.Codex,
 		Editable:                 s.editable(),
 	})
 	if err != nil {
@@ -380,6 +412,11 @@ func (p settingsPatch) file(locked map[string]string) (config.File, error) {
 		return config.File{}, err
 	}
 
+	codexInterval, err := seconds(p.CodexIntervalSeconds)
+	if err != nil {
+		return config.File{}, err
+	}
+
 	notify, err := thresholds(p.Notify)
 	if err != nil {
 		return config.File{}, err
@@ -392,6 +429,13 @@ func (p settingsPatch) file(locked map[string]string) (config.File, error) {
 		hidden = &normalized
 	}
 
+	var panel *[]string
+
+	if p.Panel != nil {
+		normalized := hiddenOrEmpty(config.NormalizePanel(*p.Panel))
+		panel = &normalized
+	}
+
 	file := config.File{
 		Mode:            p.Mode,
 		Interval:        interval,
@@ -401,8 +445,12 @@ func (p settingsPatch) file(locked map[string]string) (config.File, error) {
 		GeminiMode:      p.GeminiMode,
 		GeminiInterval:  geminiInterval,
 		Hidden:          hidden,
+		Panel:           panel,
 		Claude:          p.Claude,
 		Gemini:          p.Gemini,
+		Codex:           p.Codex,
+		CodexMode:       p.CodexMode,
+		CodexInterval:   codexInterval,
 		LogLevel:        nil,
 		ClaudeConfigDir: nil,
 		StateDir:        nil,
@@ -417,8 +465,12 @@ func (p settingsPatch) file(locked map[string]string) (config.File, error) {
 		config.KeyGeminiMode:     p.GeminiMode != nil,
 		config.KeyGeminiInterval: p.GeminiIntervalSeconds != nil,
 		config.KeyHidden:         p.Hidden != nil,
+		config.KeyPanel:          p.Panel != nil,
 		config.KeyClaude:         p.Claude != nil,
 		config.KeyGemini:         p.Gemini != nil,
+		config.KeyCodex:          p.Codex != nil,
+		config.KeyCodexMode:      p.CodexMode != nil,
+		config.KeyCodexInterval:  p.CodexIntervalSeconds != nil,
 	}
 
 	keys := make([]string, 0, len(present))

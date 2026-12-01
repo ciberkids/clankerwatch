@@ -125,5 +125,56 @@ Item {
             model.snapshot = Object.assign({}, model.snapshot, { claude: true, gemini: true, geminiStatus: "stale" });
             verify(model.footerText.indexOf("Antigravity data is stale") >= 0);
         }
+
+        function cx(short, percent) {
+            const b = bar(short, percent);
+            b.group = "codex";
+            b.provider = "codex";
+            return b;
+        }
+
+        function test_threeProvidersShowTheFirstTwoInTheirOrder() {
+            const model = modelWith([bar("5h", 66), gem("5h", 90), cx("Cr", 4)], Date.now());
+            compare(shorts(model), ["5h", "5h"]);
+            compare(model.panelBars.map(b => b.provider), ["claude", "antigravity"]);
+        }
+
+        function test_codexOnlyShowsItsLimit() {
+            const model = modelWith([cx("Cr", 4)], Date.now());
+            compare(shorts(model), ["Cr"]);
+            compare(model.sections.map(s => s.provider), ["codex"]);
+            compare(model.sections[0].title, "ChatGPT");
+        }
+
+        function test_chosenPanelLimitsWinInTheirOrder() {
+            const a = bar("5h", 66);
+            a.id = "session";
+            const b = bar("7d", 17);
+            b.id = "weekly";
+            const c = cx("Cr", 4);
+            c.id = "codex:spend";
+            const model = modelWith([a, b, c], Date.now());
+            model.snapshot = Object.assign({}, model.snapshot, { panel: ["codex:spend", "session"] });
+            compare(shorts(model), ["Cr", "5h"]);
+        }
+
+        function test_chosenPanelLimitsThatAreGoneFallBackToTheAutomaticPick() {
+            const model = modelWith([bar("5h", 66), bar("7d", 17)], Date.now());
+            model.snapshot = Object.assign({}, model.snapshot, { panel: ["agy:gone"] });
+            compare(shorts(model), ["5h", "7d"]);
+        }
+
+        function test_claudeOffNoDataExplainsChatGpt() {
+            const model = createTemporaryObject(modelComponent, root);
+            model.snapshot = { status: "no_data", claude: false, gemini: false, codex: true, codexStatus: "no_data",
+                               message: "not collected yet", plan: "", fetchedAtMs: 0, bars: [] };
+            compare(model.emptyState.title, "No ChatGPT usage yet");
+        }
+
+        function test_failedCodexIsNotedInTheFooter() {
+            const model = modelWith([bar("5h", 66), cx("Cr", 4)], Date.now());
+            model.snapshot = Object.assign({}, model.snapshot, { claude: true, codex: true, codexStatus: "error" });
+            verify(model.footerText.indexOf("ChatGPT: last check failed") >= 0);
+        }
     }
 }

@@ -21,9 +21,12 @@ Right-click the widget and choose **Configure Clanker Watch**. The page changes 
 
 | Control | Setting |
 | --- | --- |
-| Claude Code and Antigravity blocks: Show usage | `claude` and `gemini`, each on its own. At least one must stay on |
+| Claude Code, Antigravity, and ChatGPT blocks: Show usage | `claude`, `gemini`, and `codex`, each on its own. At least one must stay on |
 | Antigravity: Data source | `geminiMode`: ask agy for its usage (`poll`), or show the last collected numbers only (`cache-only`) |
 | Antigravity: Ask agy every … minutes | `geminiInterval`, from the minimum of 5 up to 1440 minutes |
+| ChatGPT: Data source | `codexMode`: ask codex for its usage (`poll`), or show the last collected numbers only (`cache-only`) |
+| ChatGPT: Ask codex every … minutes | `codexInterval`, from the minimum of 5 up to 1440 minutes |
+| Limits to show: In the panel | `panel`: tick up to two limits to show in the panel bar, in the order you tick them. With none ticked the widget picks them itself |
 | Limits to show | `hidden`: every limit has a check box, grouped by provider. Unticked limits are hidden and never alert |
 | Data source | `mode`: the usage endpoint and Claude Code's cache, or Claude Code's cache only |
 | Check usage every … minutes while Claude Code is in use | `interval`, from the minimum of 2 up to 120 minutes |
@@ -58,11 +61,15 @@ claudeConfigDir: "" # only when Claude Code runs with CLAUDE_CONFIG_DIR
 
 | Key | Default | Accepts |
 | --- | --- | --- |
-| `claude` | `true` | `true` or `false`. At least one of `claude` and `gemini` must be `true`. With `claude: false` the Claude-only settings (`mode`, `interval`, `idleInterval`, `notifyAuth`) have no effect and no Claude login is read. |
+| `claude` | `true` | `true` or `false`. At least one of `claude`, `gemini`, and `codex` must be `true`. With `claude: false` the Claude-only settings (`mode`, `interval`, `idleInterval`, `notifyAuth`) have no effect and no Claude login is read. |
 | `gemini` | `false` | `true` or `false`. Shows Antigravity's usage. It needs the collector timer described below. |
 | `hidden` | `[]` | A list of bar ids. The widget shows each id in the settings page's list of limits; Antigravity's look like `agy:gemini-5h`. Hidden bars are not shown and send no alerts. |
+| `panel` | `[]` | A list of at most two bar ids, in the order they appear in the panel. Empty lets the widget pick: the first limit of each of the first two providers, or the first two limits of a single one. An id that is hidden or gone is skipped, and if none can be shown the automatic pick applies. |
 | `geminiMode` | `poll` | `poll` or `cache-only`. `cache-only` never runs agy and shows the numbers it last collected. |
 | `geminiInterval` | `10m` | A Go duration of at least `5m`. Each agy run starts a language server, so it is much costlier than a Claude request. |
+| `codex` | `false` | `true` or `false`. Shows ChatGPT's usage through the Codex CLI. It needs the collector timer described below. |
+| `codexMode` | `poll` | `poll` or `cache-only`. `cache-only` never runs codex and shows the numbers it last collected. |
+| `codexInterval` | `10m` | A Go duration of at least `5m`. |
 | `mode` | `hybrid` | `hybrid` or `cache-only`. See [cache-only mode](#cache-only-mode). |
 | `interval` | `5m` | A Go duration, such as `5m` or `90s`. At least `2m`. |
 | `idleInterval` | `20m` | A Go duration, no shorter than `interval`. |
@@ -175,7 +182,7 @@ The floor of 2 minutes protects the usage endpoint's rate limit, which Claude Co
 
 ## Antigravity usage
 
-Setting `gemini: true` adds Antigravity's (`agy`) quota to the widget: for each model group a five-hour and a weekly limit, with the same colours, reset countdowns and threshold alerts as Claude's. Pick Claude, Gemini, or both. With both on, the panel shows one limit of each, and the popup lists every bar.
+Setting `gemini: true` adds Antigravity's (`agy`) quota to the widget: for each model group a five-hour and a weekly limit, with the same colours, reset countdowns and threshold alerts as Claude's. Each provider is switched on or off on its own. With several on, the panel shows the first limit of the first two providers, and the popup lists every limit under its provider.
 
 The daemon never runs `agy`. Starting it launches a language server and may rewrite agy's own login, which the daemon's sandbox forbids, and the daemon may hold Claude Code's login. A separate user unit does it instead:
 
@@ -186,3 +193,17 @@ systemctl --user enable --now clankerwatch-agy.timer
 The timer wakes `clankerwatch agy-poll` every two minutes, and it runs agy only once `geminiInterval` (ten minutes by default) has passed since the last attempt, failed or not. Each run calls `agy -p "/usage"`, writes `agy-usage.json` into the state directory, and exits at once while `gemini` is off. The daemon only reads that file. A failed run keeps the last good numbers and marks them as stale, and a group without a running window (agy reports the Unix epoch as its reset time) is left out.
 
 `clankerwatch agy-poll` finds `agy` on `PATH`, or at `~/.local/bin/agy`, where its installer puts it.
+
+## ChatGPT usage
+
+Setting `codex: true` adds your ChatGPT limits, read through the [Codex CLI](https://github.com/openai/codex), with the same colours, reset countdowns and threshold alerts as the other providers. Which limits appear depends on the account's plan: a Plus or Pro account has a five-hour and a weekly window, and a Business account has a credit limit (shown as "Credit limit", with the credits used against the cap and the date it resets). A plan without any limit shows no bars, and the popup says so.
+
+The daemon never runs `codex`, for the same reasons as `agy`: it may rewrite its own login under `~/.codex`, which the daemon's sandbox forbids. A separate user unit does it instead:
+
+```bash
+systemctl --user enable --now clankerwatch-codex.timer
+```
+
+The timer wakes `clankerwatch codex-poll` every two minutes, and it asks codex only once `codexInterval` (ten minutes by default) has passed since the last attempt, failed or not. Each run starts `codex app-server`, makes one read-only `account/rateLimits/read` request, and writes `codex-usage.json` into the state directory. Only the plan name and the limit numbers are stored; the account id in codex's answer is dropped. A failed run keeps the last good numbers and marks them as stale.
+
+`clankerwatch codex-poll` finds `codex` on `PATH`, or in `~/.npm-global/bin` or `~/.local/bin`. The unit's `PATH` includes both, and codex's npm launcher needs `node` in `/usr/bin` or `/usr/local/bin`.

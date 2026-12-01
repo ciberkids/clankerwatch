@@ -26,6 +26,7 @@ The systemd user unit runs `serve`, so you rarely run it yourself. `status` is t
 | Command | Description |
 | --- | --- |
 | [agy-poll](/cli-reference/agy-poll/) | Collect Antigravity (agy) usage for the daemon |
+| [codex-poll](/cli-reference/codex-poll/) | Collect ChatGPT (Codex) usage for the daemon |
 | [demo](/cli-reference/demo/) | Replay canned usage states for widget development |
 | [notify-test](/cli-reference/notify-test/) | Send a sample desktop notification |
 | [serve](/cli-reference/serve/) | Run the daemon |
@@ -60,6 +61,9 @@ Every command accepts these settings flags. A flag overrides its environment var
 | --- | --- | --- | --- | --- |
 | `--claude` |  | `true` | bool | show Claude Code's usage ($CLANKERWATCH_CLAUDE) |
 | `--claude-config-dir` |  | `""` | string | Claude Code's config directory ($CLAUDE_CONFIG_DIR) |
+| `--codex` |  | `false` | bool | show ChatGPT (Codex) usage, which `clankerwatch codex-poll` collects ($CLANKERWATCH_CODEX) |
+| `--codex-interval` |  | `10m0s` | duration | how often codex is asked, at least 5m ($CLANKERWATCH_CODEX_INTERVAL) |
+| `--codex-mode` |  | `poll` | string | ChatGPT data source: poll to run codex, or cache-only to never run it ($CLANKERWATCH_CODEX_MODE) |
 | `--config` |  | `""` | string | YAML settings file, default $XDG_CONFIG_HOME/clankerwatch/config.yaml ($CLANKERWATCH_CONFIG) |
 | `--gemini` |  | `false` | bool | show Antigravity (agy) usage, which `clankerwatch agy-poll` collects ($CLANKERWATCH_GEMINI) |
 | `--gemini-interval` |  | `10m0s` | duration | how often agy is asked, at least 5m ($CLANKERWATCH_GEMINI_INTERVAL) |
@@ -71,4 +75,5 @@ Every command accepts these settings flags. A flag overrides its environment var
 | `--mode` |  | `hybrid` | string | data source: hybrid, or cache-only to never read credentials or use the network ($CLANKERWATCH_MODE) |
 | `--notify` |  | `80,95` | string | alert thresholds in percent, empty to turn alerts off ($CLANKERWATCH_NOTIFY) |
 | `--notify-auth` |  | `true` | bool | alert when the Claude Code login needs attention ($CLANKERWATCH_NOTIFY_AUTH) |
+| `--panel` |  | `""` | string | IDs of the bars to show in the panel, in order, at most 2, separated by commas ($CLANKERWATCH_PANEL) |
 | `--state-dir` |  | `""` | string | directory for the daemon's state, default $XDG_STATE_HOME/clankerwatch ($CLANKERWATCH_STATE_DIR) |

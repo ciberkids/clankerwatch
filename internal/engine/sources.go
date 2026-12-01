@@ -9,6 +9,7 @@ import (
 
 	"github.com/nicholas-fedor/clankerwatch/internal/agy"
 	"github.com/nicholas-fedor/clankerwatch/internal/claudecode"
+	"github.com/nicholas-fedor/clankerwatch/internal/codex"
 )
 
 // CredentialsSource reads Claude Code's login.
@@ -55,6 +56,16 @@ type Fetcher interface {
 	//   - []byte: the payload.
 	//   - error: a *usage.FetchError for a classified failure.
 	Fetch(ctx context.Context, bearer string) ([]byte, error)
+}
+
+// CodexSource reads the usage that `clankerwatch codex-poll` collected.
+type CodexSource interface {
+	// Read returns the cached codex usage.
+	//
+	// Returns:
+	//   - codex.Cache: the content.
+	//   - error: codex.ErrNoCache when nothing was collected yet.
+	Read() (codex.Cache, error)
 }
 
 // GeminiSource reads the usage that `clankerwatch agy-poll` collected.

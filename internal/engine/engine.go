@@ -38,6 +38,7 @@ type Engine struct {
 	usage        usage.Usage
 	state        state.State
 	gemini       geminiData
+	codex        codexData
 	opt          Options
 	mu           sync.Mutex
 	active       bool
@@ -195,7 +196,7 @@ func (e *Engine) alert(ctx context.Context, now time.Time) {
 		return
 	}
 
-	if e.state.Data != nil || len(e.gemini.bars) > 0 {
+	if e.state.Data != nil || len(e.gemini.bars) > 0 || len(e.codex.bars) > 0 {
 		for _, pending := range e.state.Alerts.Evaluate(now, e.allBars(), e.opt.Thresholds) {
 			message := notify.Format(pending, now)
 
@@ -287,11 +288,16 @@ func (e *Engine) buildSnapshot() string {
 		CritAt:             e.opt.Crit,
 		Bars:               barsJSON(e.allBars(), e.opt.Warn, e.opt.Crit),
 		Available:          availableToJSON(e.availableBars()),
+		Panel:              append([]string{}, e.opt.Panel...),
 		Claude:             e.opt.Claude,
 		Gemini:             e.opt.Gemini,
 		GeminiStatus:       e.gemini.state,
 		GeminiMessage:      e.gemini.message,
 		GeminiFetchedAtMs:  millis(e.gemini.fetchedAt),
+		Codex:              e.opt.Codex,
+		CodexStatus:        e.codex.state,
+		CodexMessage:       e.codex.message,
+		CodexFetchedAtMs:   millis(e.codex.fetchedAt),
 		ExtraUsage:         extraToJSON(e.usage.Extra, e.opt.Warn, e.opt.Crit),
 	}
 
@@ -300,7 +306,7 @@ func (e *Engine) buildSnapshot() string {
 	}
 
 	if !e.opt.Claude {
-		snap.Source, snap.FetchedAtMs, snap.NextUpdateAtMs = "agy", millis(e.gemini.fetchedAt), 0
+		snap.Source, snap.FetchedAtMs, snap.NextUpdateAtMs = e.otherSource(), millis(e.otherFetchedAt()), 0
 	}
 
 	if allowed := e.decision.RefreshAllowedAt; !allowed.IsZero() {
@@ -480,6 +486,7 @@ func (e *Engine) observe(ctx context.Context, now time.Time) {
 	}
 
 	e.observeGemini(ctx, now)
+	e.observeCodex(ctx, now)
 }
 
 // publishSnapshot sends the snapshot to the publisher when it changed.
@@ -570,7 +577,7 @@ func (e *Engine) setData(parsed usage.Usage, payload []byte, fetched time.Time, 
 //   - string: the explanation.
 func (e *Engine) status() (Status, string) {
 	if !e.opt.Claude {
-		return e.geminiStatus()
+		return e.otherStatus()
 	}
 
 	return statusFor(e.opt.Mode, e.decision.Gate, e.state.Backoff, e.state.Data)

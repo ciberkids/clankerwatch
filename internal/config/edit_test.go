@@ -37,6 +37,10 @@ func fullPatch() File {
 		GeminiMode:      new("cache-only"),
 		GeminiInterval:  new(15 * time.Minute),
 		Hidden:          new([]string{"agy:3p-weekly"}),
+		Panel:           new([]string{"session", "agy:gemini-5h"}),
+		Codex:           new(true),
+		CodexMode:       new("cache-only"),
+		CodexInterval:   new(25 * time.Minute),
 		LogLevel:        new("debug"),
 		ClaudeConfigDir: new(""),
 		StateDir:        new(""),
@@ -59,6 +63,10 @@ func fullPatchLines() map[string]string {
 		KeyGeminiMode:      "geminiMode: cache-only",
 		KeyGeminiInterval:  "geminiInterval: 15m",
 		KeyHidden:          `hidden: ['agy:3p-weekly']`,
+		KeyPanel:           `panel: [session, 'agy:gemini-5h']`,
+		KeyCodex:           "codex: true",
+		KeyCodexMode:       "codexMode: cache-only",
+		KeyCodexInterval:   "codexInterval: 25m",
 		KeyLogLevel:        "logLevel: debug",
 		KeyClaudeConfigDir: `claudeConfigDir: ""`,
 		KeyStateDir:        `stateDir: ""`,
@@ -165,9 +173,13 @@ notify: [80, 95]
 notifyAuth: false
 geminiMode: cache-only
 geminiInterval: 15m
+codexMode: cache-only
+codexInterval: 25m
 hidden: ['agy:3p-weekly']
+panel: [session, 'agy:gemini-5h']
 claude: true
 gemini: true
+codex: true
 logLevel: debug
 claudeConfigDir: ""
 stateDir: ""
@@ -582,9 +594,13 @@ func TestEntriesOrder(t *testing.T) {
 		{key: KeyNotifyAuth, value: false},
 		{key: KeyGeminiMode, value: "cache-only"},
 		{key: KeyGeminiInterval, value: "15m"},
+		{key: KeyCodexMode, value: "cache-only"},
+		{key: KeyCodexInterval, value: "25m"},
 		{key: KeyHidden, value: []string{"agy:3p-weekly"}},
+		{key: KeyPanel, value: []string{"session", "agy:gemini-5h"}},
 		{key: KeyClaude, value: true},
 		{key: KeyGemini, value: true},
+		{key: KeyCodex, value: true},
 		{key: KeyLogLevel, value: "debug"},
 		{key: KeyClaudeConfigDir, value: ""},
 		{key: KeyStateDir, value: ""},

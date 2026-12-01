@@ -63,8 +63,20 @@ const (
 	// KeyGeminiInterval is the agy polling interval key.
 	KeyGeminiInterval = "geminiInterval"
 
+	// KeyCodex is the Codex source key.
+	KeyCodex = "codex"
+
+	// KeyCodexMode is the ChatGPT data source key.
+	KeyCodexMode = "codexMode"
+
+	// KeyCodexInterval is the codex polling interval key.
+	KeyCodexInterval = "codexInterval"
+
 	// KeyHidden is the hidden bars key.
 	KeyHidden = "hidden"
+
+	// KeyPanel is the key of the bars shown in the panel.
+	KeyPanel = "panel"
 
 	// KeyLogLevel is the log level key.
 	KeyLogLevel = "logLevel"
@@ -228,9 +240,13 @@ func (f File) entries() []entry {
 	add(f.NotifyAuth != nil, KeyNotifyAuth, func() any { return *f.NotifyAuth })
 	add(f.GeminiMode != nil, KeyGeminiMode, func() any { return *f.GeminiMode })
 	add(f.GeminiInterval != nil, KeyGeminiInterval, func() any { return FormatDuration(*f.GeminiInterval) })
+	add(f.CodexMode != nil, KeyCodexMode, func() any { return *f.CodexMode })
+	add(f.CodexInterval != nil, KeyCodexInterval, func() any { return FormatDuration(*f.CodexInterval) })
 	add(f.Hidden != nil, KeyHidden, func() any { return *f.Hidden })
+	add(f.Panel != nil, KeyPanel, func() any { return *f.Panel })
 	add(f.Claude != nil, KeyClaude, func() any { return *f.Claude })
 	add(f.Gemini != nil, KeyGemini, func() any { return *f.Gemini })
+	add(f.Codex != nil, KeyCodex, func() any { return *f.Codex })
 	add(f.LogLevel != nil, KeyLogLevel, func() any { return *f.LogLevel })
 	add(f.ClaudeConfigDir != nil, KeyClaudeConfigDir, func() any { return *f.ClaudeConfigDir })
 	add(f.StateDir != nil, KeyStateDir, func() any { return *f.StateDir })
@@ -268,6 +284,10 @@ func (f File) with(patch File) File {
 		out.Hidden = patch.Hidden
 	}
 
+	if patch.Panel != nil {
+		out.Panel = patch.Panel
+	}
+
 	if patch.GeminiMode != nil {
 		out.GeminiMode = patch.GeminiMode
 	}
@@ -298,6 +318,18 @@ func (f File) withPlain(patch File) File {
 
 	if patch.Gemini != nil {
 		f.Gemini = patch.Gemini
+	}
+
+	if patch.Codex != nil {
+		f.Codex = patch.Codex
+	}
+
+	if patch.CodexMode != nil {
+		f.CodexMode = patch.CodexMode
+	}
+
+	if patch.CodexInterval != nil {
+		f.CodexInterval = patch.CodexInterval
 	}
 
 	if patch.LogLevel != nil {

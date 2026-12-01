@@ -110,7 +110,7 @@ func geminiFrom(cache agy.Cache, now time.Time, interval time.Duration) geminiDa
 }
 
 // availableBars returns every bar the enabled sources have, hidden or not:
-// Claude's, then Gemini's. The settings page lists them so a hidden bar can be
+// Claude's, then Gemini's, then Codex's. The settings page lists them so a hidden bar can be
 // shown again.
 //
 // Returns:
@@ -122,7 +122,9 @@ func (e *Engine) availableBars() []usage.Bar {
 		bars = append(bars, e.usage.Bars...)
 	}
 
-	return append(bars, e.gemini.bars...)
+	bars = append(bars, e.gemini.bars...)
+
+	return append(bars, e.codex.bars...)
 }
 
 // allBars returns the bars the widget and the alerts work on: the available

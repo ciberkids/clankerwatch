@@ -48,8 +48,20 @@ type File struct {
 	// GeminiInterval is how often agy is asked.
 	GeminiInterval *time.Duration `yaml:"geminiInterval"`
 
+	// Codex shows ChatGPT's usage.
+	Codex *bool `yaml:"codex"`
+
+	// CodexMode selects how ChatGPT's usage is collected: poll or cache-only.
+	CodexMode *string `yaml:"codexMode"`
+
+	// CodexInterval is how often codex is asked.
+	CodexInterval *time.Duration `yaml:"codexInterval"`
+
 	// Hidden lists the IDs of bars not to show.
 	Hidden *[]string `yaml:"hidden"`
+
+	// Panel lists the IDs of the bars to show in the panel, in order.
+	Panel *[]string `yaml:"panel"`
 
 	// LogLevel is debug, info, warn, or error.
 	LogLevel *string `yaml:"logLevel"`
@@ -314,6 +326,15 @@ func (f File) Apply(cfg *Config) error {
 		cfg.Mode = mode
 	}
 
+	if f.CodexMode != nil {
+		mode, err := ParseCodexMode(*f.CodexMode)
+		if err != nil {
+			return fmt.Errorf("codexMode: %w", err)
+		}
+
+		cfg.CodexMode = mode
+	}
+
 	if f.GeminiMode != nil {
 		mode, err := ParseGeminiMode(*f.GeminiMode)
 		if err != nil {
@@ -343,6 +364,10 @@ func (f File) Apply(cfg *Config) error {
 
 	if f.Hidden != nil {
 		cfg.Hidden = NormalizeHidden(*f.Hidden)
+	}
+
+	if f.Panel != nil {
+		cfg.Panel = NormalizePanel(*f.Panel)
 	}
 
 	f.applyPlain(cfg)
@@ -377,6 +402,14 @@ func (f File) applyPlain(cfg *Config) {
 
 	if f.Gemini != nil {
 		cfg.Gemini = *f.Gemini
+	}
+
+	if f.Codex != nil {
+		cfg.Codex = *f.Codex
+	}
+
+	if f.CodexInterval != nil {
+		cfg.CodexInterval = *f.CodexInterval
 	}
 
 	if f.ClaudeConfigDir != nil {
