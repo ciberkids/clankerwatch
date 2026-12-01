@@ -72,7 +72,7 @@ func TestBarsJSONGradesEachBar(t *testing.T) {
 	got := barsJSON(bars, 80, 95)
 
 	require.Len(t, got, 4)
-	assert.Equal(t, barJSON{ID: "a", Percent: 10, ResetsAtMs: testNow.UnixMilli(), Level: usage.LevelNormal}, got[0])
+	assert.Equal(t, barJSON{ID: "a", Provider: "claude", Percent: 10, ResetsAtMs: testNow.UnixMilli(), Level: usage.LevelNormal}, got[0])
 	assert.Equal(t, usage.LevelWarning, got[1].Level)
 	assert.Zero(t, got[1].ResetsAtMs)
 	assert.Equal(t, usage.LevelCritical, got[2].Level)

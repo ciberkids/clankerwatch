@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/nicholas-fedor/clankerwatch/internal/agy"
 	"github.com/nicholas-fedor/clankerwatch/internal/claudecode"
 )
 
@@ -54,4 +55,14 @@ type Fetcher interface {
 	//   - []byte: the payload.
 	//   - error: a *usage.FetchError for a classified failure.
 	Fetch(ctx context.Context, bearer string) ([]byte, error)
+}
+
+// GeminiSource reads the usage that `clankerwatch agy-poll` collected.
+type GeminiSource interface {
+	// Read returns the cached agy usage.
+	//
+	// Returns:
+	//   - agy.Cache: the content.
+	//   - error: agy.ErrNoCache when nothing was collected yet.
+	Read() (agy.Cache, error)
 }

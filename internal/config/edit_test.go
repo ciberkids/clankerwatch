@@ -32,6 +32,11 @@ func fullPatch() File {
 		IdleInterval:    new(90 * time.Minute),
 		Notify:          new([]float64{80, 95}),
 		NotifyAuth:      new(false),
+		Claude:          new(true),
+		Gemini:          new(true),
+		GeminiMode:      new("cache-only"),
+		GeminiInterval:  new(15 * time.Minute),
+		Hidden:          new([]string{"agy:3p-weekly"}),
 		LogLevel:        new("debug"),
 		ClaudeConfigDir: new(""),
 		StateDir:        new(""),
@@ -49,6 +54,11 @@ func fullPatchLines() map[string]string {
 		KeyIdleInterval:    "idleInterval: 1h30m",
 		KeyNotify:          "notify: [80, 95]",
 		KeyNotifyAuth:      "notifyAuth: false",
+		KeyClaude:          "claude: true",
+		KeyGemini:          "gemini: true",
+		KeyGeminiMode:      "geminiMode: cache-only",
+		KeyGeminiInterval:  "geminiInterval: 15m",
+		KeyHidden:          `hidden: ['agy:3p-weekly']`,
 		KeyLogLevel:        "logLevel: debug",
 		KeyClaudeConfigDir: `claudeConfigDir: ""`,
 		KeyStateDir:        `stateDir: ""`,
@@ -153,6 +163,11 @@ interval: 3m
 idleInterval: 1h30m
 notify: [80, 95]
 notifyAuth: false
+geminiMode: cache-only
+geminiInterval: 15m
+hidden: ['agy:3p-weekly']
+claude: true
+gemini: true
 logLevel: debug
 claudeConfigDir: ""
 stateDir: ""
@@ -565,6 +580,11 @@ func TestEntriesOrder(t *testing.T) {
 		{key: KeyIdleInterval, value: "1h30m"},
 		{key: KeyNotify, value: []float64{80, 95}},
 		{key: KeyNotifyAuth, value: false},
+		{key: KeyGeminiMode, value: "cache-only"},
+		{key: KeyGeminiInterval, value: "15m"},
+		{key: KeyHidden, value: []string{"agy:3p-weekly"}},
+		{key: KeyClaude, value: true},
+		{key: KeyGemini, value: true},
 		{key: KeyLogLevel, value: "debug"},
 		{key: KeyClaudeConfigDir, value: ""},
 		{key: KeyStateDir, value: ""},

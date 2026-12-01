@@ -51,6 +51,21 @@ const (
 	// KeyNotifyAuth is the login alert key.
 	KeyNotifyAuth = "notifyAuth"
 
+	// KeyClaude is the Claude source key.
+	KeyClaude = "claude"
+
+	// KeyGemini is the Gemini source key.
+	KeyGemini = "gemini"
+
+	// KeyGeminiMode is the Antigravity data source key.
+	KeyGeminiMode = "geminiMode"
+
+	// KeyGeminiInterval is the agy polling interval key.
+	KeyGeminiInterval = "geminiInterval"
+
+	// KeyHidden is the hidden bars key.
+	KeyHidden = "hidden"
+
 	// KeyLogLevel is the log level key.
 	KeyLogLevel = "logLevel"
 
@@ -211,6 +226,11 @@ func (f File) entries() []entry {
 	add(f.IdleInterval != nil, KeyIdleInterval, func() any { return FormatDuration(*f.IdleInterval) })
 	add(f.Notify != nil, KeyNotify, func() any { return *f.Notify })
 	add(f.NotifyAuth != nil, KeyNotifyAuth, func() any { return *f.NotifyAuth })
+	add(f.GeminiMode != nil, KeyGeminiMode, func() any { return *f.GeminiMode })
+	add(f.GeminiInterval != nil, KeyGeminiInterval, func() any { return FormatDuration(*f.GeminiInterval) })
+	add(f.Hidden != nil, KeyHidden, func() any { return *f.Hidden })
+	add(f.Claude != nil, KeyClaude, func() any { return *f.Claude })
+	add(f.Gemini != nil, KeyGemini, func() any { return *f.Gemini })
 	add(f.LogLevel != nil, KeyLogLevel, func() any { return *f.LogLevel })
 	add(f.ClaudeConfigDir != nil, KeyClaudeConfigDir, func() any { return *f.ClaudeConfigDir })
 	add(f.StateDir != nil, KeyStateDir, func() any { return *f.StateDir })
@@ -244,6 +264,18 @@ func (f File) with(patch File) File {
 		out.Notify = patch.Notify
 	}
 
+	if patch.Hidden != nil {
+		out.Hidden = patch.Hidden
+	}
+
+	if patch.GeminiMode != nil {
+		out.GeminiMode = patch.GeminiMode
+	}
+
+	if patch.GeminiInterval != nil {
+		out.GeminiInterval = patch.GeminiInterval
+	}
+
 	return out.withPlain(patch)
 }
 
@@ -258,6 +290,14 @@ func (f File) with(patch File) File {
 func (f File) withPlain(patch File) File {
 	if patch.NotifyAuth != nil {
 		f.NotifyAuth = patch.NotifyAuth
+	}
+
+	if patch.Claude != nil {
+		f.Claude = patch.Claude
+	}
+
+	if patch.Gemini != nil {
+		f.Gemini = patch.Gemini
 	}
 
 	if patch.LogLevel != nil {

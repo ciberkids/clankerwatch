@@ -11,6 +11,25 @@
 # cache-only: never read credentials or use the network.
 #mode: hybrid
 
+# Which usage to show. Either one, or both; at least one must be on.
+# Gemini means Antigravity (agy). It is collected by a separate timer, because
+# agy cannot run inside the daemon's sandbox. Enable that timer once with:
+#   systemctl --user enable --now clankerwatch-agy.timer
+#claude: true
+#gemini: false
+
+# How Antigravity's usage is collected. poll runs agy through the collector
+# timer; cache-only never runs agy and shows the last numbers it collected.
+# geminiInterval is how often agy is asked, at least 5m: each run starts a
+# language server.
+#geminiMode: poll
+#geminiInterval: 10m
+
+# Bars to hide, by id. The settings page lists every bar with a check box;
+# ids look like agy:gemini-5h for Antigravity and session or weekly_all for
+# Claude. Hidden bars neither show nor alert.
+#hidden: []
+
 # Polling interval while Claude Code is active (minimum 2m) and while idle.
 # The idle interval cannot be shorter than the active one.
 #interval: 5m

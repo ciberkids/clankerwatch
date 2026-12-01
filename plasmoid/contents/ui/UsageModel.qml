@@ -26,6 +26,48 @@ QtObject {
     readonly property bool isStale: !serviceRunning || !hasData || status === "token_expired" || ageMs > 3600000
     readonly property bool dimBars: status === "token_expired" || (hasData && ageMs > 3600000)
     readonly property string plan: snapshot ? snapshot.plan : ""
+    // Older daemons send neither field, and then only Claude is shown.
+    readonly property bool claudeOn: snapshot ? snapshot.claude !== false : true
+    readonly property bool geminiOn: snapshot ? snapshot.gemini === true : false
+    readonly property string geminiNote: {
+        if (!geminiOn || !claudeOn || !snapshot || snapshot.geminiStatus === "ok") {
+            return "";
+        }
+        switch (snapshot.geminiStatus) {
+        case "stale": return i18n("Antigravity data is stale");
+        case "no_data": return i18n("Antigravity: no data yet");
+        case "error": return i18n("Antigravity: last check failed");
+        }
+        return "";
+    }
+
+    // How each provider is named and drawn.
+    readonly property var providers: ({
+        "claude": { title: i18n("Claude Code"), icon: Qt.resolvedUrl("../images/claude.svg") },
+        "antigravity": { title: i18n("Antigravity"), icon: Qt.resolvedUrl("../images/antigravity.svg") },
+    })
+
+    function providerOf(b: var): string {
+        return b && b.provider && providers[b.provider] ? b.provider : "claude";
+    }
+
+    // The popup's rows grouped by provider, one section for each provider that
+    // has something to show. The daemon sends Claude's bars first.
+    readonly property var sections: {
+        const out = [];
+        const byProvider = {};
+        for (const r of rows) {
+            let s = byProvider[r.provider];
+            if (!s) {
+                s = { provider: r.provider, title: providers[r.provider].title,
+                      icon: providers[r.provider].icon, plan: r.provider === "claude" ? plan : "", rows: [] };
+                byProvider[r.provider] = s;
+                out.push(s);
+            }
+            s.rows.push(r);
+        }
+        return out;
+    }
 
     // Rows for the popup, in the order the daemon sends them.
     readonly property var rows: {
@@ -35,7 +77,10 @@ QtObject {
         }
         for (const b of snapshot.bars) {
             const reset = b.resetsAtMs > 0 && b.resetsAtMs <= now;
+            const provider = providerOf(b);
             out.push({
+                provider: provider,
+                icon: providers[provider].icon,
                 label: b.label,
                 percent: reset ? 0 : b.percent,
                 percentText: percentText(reset ? 0 : b.percent),
@@ -48,6 +93,8 @@ QtObject {
         const x = snapshot.extraUsage;
         if (x) {
             out.push({
+                provider: "claude",
+                icon: providers["claude"].icon,
                 label: i18n("Extra usage"),
                 percent: x.percent === null ? 0 : x.percent,
                 percentText: x.used,
@@ -66,7 +113,11 @@ QtObject {
     // weekly row stands in, because every paid plan has a weekly limit.
     readonly property var panelBars: {
         const trusted = hasData && status !== "logged_out" && status !== "auth_error";
-        const bars = trusted ? snapshot.bars.filter(b => !b.credit).slice(0, 2) : [];
+        const all = trusted ? snapshot.bars.filter(b => !b.credit) : [];
+        const claude = all.filter(b => b.group !== "gemini");
+        const gemini = all.filter(b => b.group === "gemini");
+        // With both sources on, the two panel rows are one limit of each.
+        const bars = claude.length > 0 && gemini.length > 0 ? [claude[0], gemini[0]] : all.slice(0, 2);
         return bars.length > 0 ? bars.map(b => panelEntry(b))
                                : [{ short: "7d", percent: 0, percentText: "–", level: 0 }];
     }
@@ -87,9 +138,17 @@ QtObject {
                      body: snapshot.message + ". " + i18n("Run claude and sign in again with /login."),
                      button: "" };
         case "no_data":
+            if (!claudeOn) {
+                return { title: i18n("No Antigravity usage yet"), body: snapshot.message, button: "" };
+            }
             return { title: i18n("No usage data yet"),
                      body: i18n("Cache-only mode shows what Claude Code saved. Open /usage in Claude Code once."),
                      button: "" };
+        case "error":
+            if (!claudeOn && snapshot.bars.length === 0) {
+                return { title: i18n("Antigravity usage unavailable"), body: snapshot.message, button: "" };
+            }
+            break;
         }
         if (!hasData) {
             return { title: i18n("Loading usage…"), body: "", button: "" };
@@ -102,14 +161,16 @@ QtObject {
         case "not_running": return i18n("Service unavailable");
         case "logged_out": return i18n("No credentials found");
         case "auth_error": return i18n("Login rejected");
-        case "no_data": return i18n("Waiting for Claude Code");
+        case "no_data": return claudeOn ? i18n("Waiting for Claude Code") : i18n("Waiting for Antigravity");
         case "starting": return i18n("Starting");
         case "token_expired": return i18n("Paused until Claude Code is used again");
         case "rate_limited": return i18n("Rate limited · data from %1", ago(ageMs));
         case "offline": return i18n("Offline · data from %1", ago(ageMs));
-        case "error": return i18n("Usage endpoint error · data from %1", ago(ageMs));
+        case "error": return claudeOn ? i18n("Usage endpoint error · data from %1", ago(ageMs))
+                                      : i18n("Antigravity check failed · data from %1", ago(ageMs));
         }
-        return ageMs < 60000 ? i18n("Updated just now") : i18n("Updated %1", ago(ageMs));
+        const base = ageMs < 60000 ? i18n("Updated just now") : i18n("Updated %1", ago(ageMs));
+        return geminiNote !== "" ? i18n("%1 · %2", base, geminiNote) : base;
     }
 
     readonly property string footerRight: {
@@ -165,7 +226,9 @@ QtObject {
     function panelEntry(b: var): var {
         const reset = b.resetsAtMs > 0 && b.resetsAtMs <= now;
         const p = reset ? 0 : b.percent;
-        return { short: b.short, percent: p, percentText: percentText(p), level: reset ? 0 : b.level };
+        const provider = providerOf(b);
+        return { short: b.short, percent: p, percentText: percentText(p), level: reset ? 0 : b.level,
+                 provider: provider, icon: providers[provider].icon };
     }
 
     function percentText(p: real): string {

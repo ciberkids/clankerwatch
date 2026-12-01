@@ -1,0 +1,20 @@
+# Copyright (c) Nicholas Fedor 2026 <nick@nickfedor.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Runs the Antigravity usage collector. Enable it with:
+#   systemctl --user enable --now clankerwatch-agy.timer
+# Each wake is a few milliseconds: it exits at once while "gemini" is off, in
+# cache-only mode, or when agy was asked less than geminiInterval ago.
+
+[Unit]
+Description=Wake the clankerwatch Antigravity usage collector
+Documentation=https://github.com/nicholas-fedor/clankerwatch
+
+[Timer]
+OnStartupSec=1min
+# The collector decides whether agy is due, from geminiInterval in the settings.
+OnUnitActiveSec=2min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

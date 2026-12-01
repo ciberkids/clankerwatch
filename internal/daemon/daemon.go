@@ -14,6 +14,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
+	"github.com/nicholas-fedor/clankerwatch/internal/agy"
 	"github.com/nicholas-fedor/clankerwatch/internal/bus"
 	"github.com/nicholas-fedor/clankerwatch/internal/claudecode"
 	"github.com/nicholas-fedor/clankerwatch/internal/config"
@@ -412,7 +413,15 @@ func localDeps(cfg config.Config, paths claudecode.Paths, log Logger, version st
 		Logger:      log,
 	}
 
-	if cfg.Mode == config.ModeHybrid {
+	if !cfg.Claude {
+		deps.Global, deps.Activity = nil, nil
+	}
+
+	if cfg.Gemini {
+		deps.Gemini = agy.FileSource{Path: cfg.GeminiFile()}
+	}
+
+	if cfg.Claude && cfg.Mode == config.ModeHybrid {
 		deps.Credentials = claudecode.NewCredentialsReader(paths.Credentials)
 		deps.Fetcher = usage.NewClient(version)
 	}

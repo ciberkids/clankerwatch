@@ -49,6 +49,24 @@ type settingsView struct {
 	// NotifyAuth enables the login alert.
 	NotifyAuth bool `json:"notifyAuth"`
 
+	// GeminiMode is how Antigravity's usage is collected: poll or cache-only.
+	GeminiMode config.Mode `json:"geminiMode"`
+
+	// GeminiIntervalSeconds is the interval between agy runs.
+	GeminiIntervalSeconds int64 `json:"geminiIntervalSeconds"`
+
+	// MinGeminiIntervalSeconds is the shortest allowed interval between agy runs.
+	MinGeminiIntervalSeconds int64 `json:"minGeminiIntervalSeconds"`
+
+	// Hidden lists the IDs of bars the user chose not to see.
+	Hidden []string `json:"hidden"`
+
+	// Claude shows Claude Code's usage.
+	Claude bool `json:"claude"`
+
+	// Gemini shows Antigravity's usage.
+	Gemini bool `json:"gemini"`
+
 	// Editable is false when the daemon cannot change settings, such as in
 	// demo mode or without a settings file path.
 	Editable bool `json:"editable"`
@@ -70,6 +88,21 @@ type settingsPatch struct {
 
 	// NotifyAuth enables the login alert.
 	NotifyAuth *bool `json:"notifyAuth"`
+
+	// GeminiMode is how Antigravity's usage is collected.
+	GeminiMode *string `json:"geminiMode"`
+
+	// GeminiIntervalSeconds is the interval between agy runs.
+	GeminiIntervalSeconds *int64 `json:"geminiIntervalSeconds"`
+
+	// Hidden lists the IDs of bars not to show.
+	Hidden *[]string `json:"hidden"`
+
+	// Claude shows Claude Code's usage.
+	Claude *bool `json:"claude"`
+
+	// Gemini shows Antigravity's usage.
+	Gemini *bool `json:"gemini"`
 }
 
 // settingsStore changes the settings file on behalf of the widget.
@@ -207,16 +240,22 @@ func (s *settingsStore) View() string {
 	}
 
 	data, err := json.Marshal(settingsView{
-		Locked:              locked,
-		File:                s.cfg.SettingsFile,
-		Mode:                s.cfg.Mode,
-		Notify:              notify,
-		V:                   settingsVersion,
-		IntervalSeconds:     int64(s.cfg.Interval / time.Second),
-		IdleIntervalSeconds: int64(s.cfg.IdleInterval / time.Second),
-		MinIntervalSeconds:  int64(config.MinInterval / time.Second),
-		NotifyAuth:          s.cfg.NotifyAuth,
-		Editable:            s.editable(),
+		Locked:                   locked,
+		File:                     s.cfg.SettingsFile,
+		Mode:                     s.cfg.Mode,
+		Notify:                   notify,
+		V:                        settingsVersion,
+		IntervalSeconds:          int64(s.cfg.Interval / time.Second),
+		IdleIntervalSeconds:      int64(s.cfg.IdleInterval / time.Second),
+		MinIntervalSeconds:       int64(config.MinInterval / time.Second),
+		NotifyAuth:               s.cfg.NotifyAuth,
+		GeminiMode:               s.cfg.GeminiMode,
+		GeminiIntervalSeconds:    int64(s.cfg.GeminiInterval / time.Second),
+		MinGeminiIntervalSeconds: int64(config.MinGeminiInterval / time.Second),
+		Hidden:                   hiddenOrEmpty(s.cfg.Hidden),
+		Claude:                   s.cfg.Claude,
+		Gemini:                   s.cfg.Gemini,
+		Editable:                 s.editable(),
 	})
 	if err != nil {
 		// The view holds only strings, numbers, and booleans, which always
@@ -336,9 +375,21 @@ func (p settingsPatch) file(locked map[string]string) (config.File, error) {
 		return config.File{}, err
 	}
 
+	geminiInterval, err := seconds(p.GeminiIntervalSeconds)
+	if err != nil {
+		return config.File{}, err
+	}
+
 	notify, err := thresholds(p.Notify)
 	if err != nil {
 		return config.File{}, err
+	}
+
+	var hidden *[]string
+
+	if p.Hidden != nil {
+		normalized := hiddenOrEmpty(config.NormalizeHidden(*p.Hidden))
+		hidden = &normalized
 	}
 
 	file := config.File{
@@ -347,17 +398,27 @@ func (p settingsPatch) file(locked map[string]string) (config.File, error) {
 		IdleInterval:    idle,
 		Notify:          notify,
 		NotifyAuth:      p.NotifyAuth,
+		GeminiMode:      p.GeminiMode,
+		GeminiInterval:  geminiInterval,
+		Hidden:          hidden,
+		Claude:          p.Claude,
+		Gemini:          p.Gemini,
 		LogLevel:        nil,
 		ClaudeConfigDir: nil,
 		StateDir:        nil,
 	}
 
 	present := map[string]bool{
-		config.KeyMode:         p.Mode != nil,
-		config.KeyInterval:     p.IntervalSeconds != nil,
-		config.KeyIdleInterval: p.IdleIntervalSeconds != nil,
-		config.KeyNotify:       p.Notify != nil,
-		config.KeyNotifyAuth:   p.NotifyAuth != nil,
+		config.KeyMode:           p.Mode != nil,
+		config.KeyInterval:       p.IntervalSeconds != nil,
+		config.KeyIdleInterval:   p.IdleIntervalSeconds != nil,
+		config.KeyNotify:         p.Notify != nil,
+		config.KeyNotifyAuth:     p.NotifyAuth != nil,
+		config.KeyGeminiMode:     p.GeminiMode != nil,
+		config.KeyGeminiInterval: p.GeminiIntervalSeconds != nil,
+		config.KeyHidden:         p.Hidden != nil,
+		config.KeyClaude:         p.Claude != nil,
+		config.KeyGemini:         p.Gemini != nil,
 	}
 
 	keys := make([]string, 0, len(present))
@@ -449,4 +510,20 @@ func removeNew(path string) error {
 	}
 
 	return nil
+}
+
+// hiddenOrEmpty returns ids, or an empty list instead of nil so the JSON view
+// shows [] rather than null.
+//
+// Parameters:
+//   - ids: the bar IDs, possibly nil.
+//
+// Returns:
+//   - []string: ids, never nil.
+func hiddenOrEmpty(ids []string) []string {
+	if ids == nil {
+		return []string{}
+	}
+
+	return ids
 }

@@ -127,6 +127,14 @@ nfpms:
         dst: /usr/lib/systemd/user/clankerwatch.service
         file_info:
           mode: 0644
+      - src: build/package/systemd/clankerwatch-agy.service
+        dst: /usr/lib/systemd/user/clankerwatch-agy.service
+        file_info:
+          mode: 0644
+      - src: build/package/systemd/clankerwatch-agy.timer
+        dst: /usr/lib/systemd/user/clankerwatch-agy.timer
+        file_info:
+          mode: 0644
       - src: build/package/dbus/com.nickfedor.ClankerWatch1.service
         dst: /usr/share/dbus-1/services/com.nickfedor.ClankerWatch1.service
         file_info:
@@ -134,8 +142,9 @@ nfpms:
       - src: plasmoid/
         dst: /usr/share/plasma/plasmoids/com.nickfedor.clankerwatch/
         type: tree
-        file_info:
-          mode: 0644
+        # No file_info here: a mode on a tree also applies to its directories,
+        # which made them 0644 and unreadable to other users (upstream #94).
+        # Without it the files keep their own 0644 and directories get 0755.
       - src: build/package/config.example.yaml
         dst: /usr/share/doc/clankerwatch/config.example.yaml
         file_info:

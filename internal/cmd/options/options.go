@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -43,6 +44,21 @@ type Options struct {
 
 	// NotifyAuth is the --notify-auth value.
 	NotifyAuth bool
+
+	// GeminiMode is the --gemini-mode value.
+	GeminiMode string
+
+	// GeminiInterval is the --gemini-interval value.
+	GeminiInterval time.Duration
+
+	// Hidden is the --hidden value, a comma-separated list of bar IDs.
+	Hidden string
+
+	// Claude is the --claude value.
+	Claude bool
+
+	// Gemini is the --gemini value.
+	Gemini bool
 }
 
 // Resolve turns flags, environment, the settings file, and defaults into
@@ -74,6 +90,11 @@ const (
 	flagIdleInterval    = "idle-interval"
 	flagNotify          = "notify"
 	flagNotifyAuth      = "notify-auth"
+	flagHidden          = "hidden"
+	flagGeminiMode      = "gemini-mode"
+	flagGeminiInterval  = "gemini-interval"
+	flagClaude          = "claude"
+	flagGemini          = "gemini"
 	flagLogLevel        = "log-level"
 	flagClaudeConfigDir = "claude-config-dir"
 	flagStateDir        = "state-dir"
@@ -90,6 +111,11 @@ var settings = []setting{
 	{apply: applyIdleInterval, flag: flagIdleInterval, env: config.EnvIdleInterval, key: config.KeyIdleInterval},
 	{apply: applyNotify, flag: flagNotify, env: config.EnvNotify, key: config.KeyNotify},
 	{apply: applyNotifyAuth, flag: flagNotifyAuth, env: config.EnvNotifyAuth, key: config.KeyNotifyAuth},
+	{apply: applyGeminiMode, flag: flagGeminiMode, env: config.EnvGeminiMode, key: config.KeyGeminiMode},
+	{apply: applyGeminiInterval, flag: flagGeminiInterval, env: config.EnvGeminiInterval, key: config.KeyGeminiInterval},
+	{apply: applyHidden, flag: flagHidden, env: config.EnvHidden, key: config.KeyHidden},
+	{apply: applyClaude, flag: flagClaude, env: config.EnvClaude, key: config.KeyClaude},
+	{apply: applyGemini, flag: flagGemini, env: config.EnvGemini, key: config.KeyGemini},
 	{apply: applyLogLevel, flag: flagLogLevel, env: config.EnvLogLevel, key: config.KeyLogLevel},
 	{
 		apply: applyClaudeConfigDir, flag: flagClaudeConfigDir,
@@ -113,6 +139,11 @@ func New() *Options {
 		Interval:        config.DefaultInterval,
 		IdleInterval:    config.DefaultIdleInterval,
 		NotifyAuth:      true,
+		GeminiMode:      string(config.ModePoll),
+		GeminiInterval:  config.DefaultGeminiInterval,
+		Hidden:          "",
+		Claude:          true,
+		Gemini:          false,
 	}
 }
 
@@ -135,6 +166,16 @@ func BindPersistent(command *cobra.Command, opts *Options) {
 		"alert thresholds in percent, empty to turn alerts off ($"+config.EnvNotify+")")
 	flags.BoolVar(&opts.NotifyAuth, flagNotifyAuth, opts.NotifyAuth,
 		"alert when the Claude Code login needs attention ($"+config.EnvNotifyAuth+")")
+	flags.StringVar(&opts.GeminiMode, flagGeminiMode, opts.GeminiMode,
+		"Antigravity data source: poll to run agy, or cache-only to never run it ($"+config.EnvGeminiMode+")")
+	flags.DurationVar(&opts.GeminiInterval, flagGeminiInterval, opts.GeminiInterval,
+		"how often agy is asked, at least 5m ($"+config.EnvGeminiInterval+")")
+	flags.StringVar(&opts.Hidden, flagHidden, opts.Hidden,
+		"IDs of bars to hide, separated by commas ($"+config.EnvHidden+")")
+	flags.BoolVar(&opts.Claude, flagClaude, opts.Claude,
+		"show Claude Code's usage ($"+config.EnvClaude+")")
+	flags.BoolVar(&opts.Gemini, flagGemini, opts.Gemini,
+		"show Antigravity (agy) usage, which `clankerwatch agy-poll` collects ($"+config.EnvGemini+")")
 	flags.StringVar(&opts.LogLevel, flagLogLevel, opts.LogLevel,
 		"debug, info, warn, or error ($"+config.EnvLogLevel+")")
 	flags.StringVar(&opts.ClaudeConfigDir, flagClaudeConfigDir, opts.ClaudeConfigDir,
@@ -335,6 +376,89 @@ func applyNotifyAuth(cfg *config.Config, value string) error {
 	}
 
 	cfg.NotifyAuth = enabled
+
+	return nil
+}
+
+// applyGeminiMode sets how Antigravity's usage is collected.
+//
+// Parameters:
+//   - cfg: the settings to update.
+//   - value: poll or cache-only.
+//
+// Returns:
+//   - error: the parse error.
+func applyGeminiMode(cfg *config.Config, value string) error {
+	mode, err := config.ParseGeminiMode(value)
+	if err != nil {
+		return fmt.Errorf("parse gemini mode: %w", err)
+	}
+
+	cfg.GeminiMode = mode
+
+	return nil
+}
+
+// applyGeminiInterval sets how often agy is asked.
+//
+// Parameters:
+//   - cfg: the settings to update.
+//   - value: a duration such as 10m.
+//
+// Returns:
+//   - error: the parse error.
+func applyGeminiInterval(cfg *config.Config, value string) error {
+	return parseDuration(value, &cfg.GeminiInterval)
+}
+
+// applyHidden sets the bars to hide.
+//
+// Parameters:
+//   - cfg: the settings to update.
+//   - value: bar IDs separated by commas.
+//
+// Returns:
+//   - error: always nil.
+func applyHidden(cfg *config.Config, value string) error {
+	cfg.Hidden = config.NormalizeHidden(strings.Split(value, ","))
+
+	return nil
+}
+
+// applyClaude toggles the Claude Code source.
+//
+// Parameters:
+//   - cfg: the settings to update.
+//   - value: a boolean.
+//
+// Returns:
+//   - error: the parse error.
+func applyClaude(cfg *config.Config, value string) error {
+	enabled, err := strconv.ParseBool(value)
+	if err != nil {
+		return fmt.Errorf("parse boolean: %w", err)
+	}
+
+	cfg.Claude = enabled
+
+	return nil
+}
+
+// applyGemini toggles the Gemini source.
+//
+// Parameters:
+//   - cfg: the settings to update.
+//   - value: a boolean.
+//
+// Returns:
+//   - error: the parse error.
+func applyGemini(cfg *config.Config, value string) error {
+	enabled, err := strconv.ParseBool(value)
+	if err != nil {
+		return fmt.Errorf("parse boolean: %w", err)
+	}
+
+	cfg.Gemini = enabled
 
 	return nil
 }

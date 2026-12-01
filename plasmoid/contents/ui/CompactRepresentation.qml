@@ -26,6 +26,8 @@ MouseArea {
     readonly property bool twoRows: height >= 2 * rowFit * smallMetrics.height
     readonly property int rowHeight: Math.floor(height / 2)
     readonly property font rowFont: defaultFits ? Kirigami.Theme.defaultFont : Kirigami.Theme.smallFont
+    // The provider's icon is as tall as the text.
+    readonly property int iconSize: Math.round((defaultFits ? defaultMetrics : smallMetrics).height * 0.85)
     readonly property int barWidth: Math.round(Kirigami.Units.gridUnit * (defaultFits ? 4 : 3.5))
     // Both rows share the widest label's width so their bars line up. The cap
     // keeps a long limit name from crowding the panel, and such a name elides.
@@ -40,7 +42,7 @@ MouseArea {
     hoverEnabled: true
     opacity: usage.isStale ? 0.6 : 1
 
-    Accessible.name: i18n("Claude usage: %1", summary)
+    Accessible.name: i18n("AI usage: %1", summary)
     Accessible.role: Accessible.Button
 
     Layout.minimumWidth: vertical ? -1 : layout.implicitWidth
@@ -99,6 +101,13 @@ MouseArea {
                     id: horizontalEntry
                     RowLayout {
                         spacing: Kirigami.Units.smallSpacing
+                        Kirigami.Icon {
+                            Layout.preferredWidth: compact.iconSize
+                            Layout.preferredHeight: compact.iconSize
+                            Layout.alignment: Qt.AlignVCenter
+                            source: entry.bar.icon ?? ""
+                            isMask: false
+                        }
                         PlasmaComponents3.Label {
                             Layout.preferredWidth: compact.labelWidth
                             text: entry.bar.short

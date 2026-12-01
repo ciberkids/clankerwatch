@@ -21,6 +21,10 @@ Right-click the widget and choose **Configure Clanker Watch**. The page changes 
 
 | Control | Setting |
 | --- | --- |
+| Claude Code and Antigravity blocks: Show usage | `claude` and `gemini`, each on its own. At least one must stay on |
+| Antigravity: Data source | `geminiMode`: ask agy for its usage (`poll`), or show the last collected numbers only (`cache-only`) |
+| Antigravity: Ask agy every … minutes | `geminiInterval`, from the minimum of 5 up to 1440 minutes |
+| Limits to show | `hidden`: every limit has a check box, grouped by provider. Unticked limits are hidden and never alert |
 | Data source | `mode`: the usage endpoint and Claude Code's cache, or Claude Code's cache only |
 | Check usage every … minutes while Claude Code is in use | `interval`, from the minimum of 2 up to 120 minutes |
 | … minutes while it is idle | `idleInterval`, from the active interval up to 1440 minutes |
@@ -37,6 +41,11 @@ The page shows the daemon's own view of the settings, so it needs the daemon to 
 The daemon reads `$XDG_CONFIG_HOME/clankerwatch/config.yaml`, which is `~/.config/clankerwatch/config.yaml` by default. A missing file means defaults. Every key is optional, and an absent key keeps its default.
 
 ```yaml
+claude: true        # show Claude Code's usage
+gemini: false       # show Antigravity (agy) usage, see "Antigravity usage" below
+geminiMode: poll    # or cache-only: never run agy
+geminiInterval: 10m # how often agy is asked, at least 5m
+hidden: []          # ids of limits to hide, such as agy:3p-weekly
 mode: hybrid        # or cache-only
 interval: 5m        # polling interval while Claude Code is active, at least 2m
 idleInterval: 20m   # polling interval while it is idle
@@ -49,6 +58,11 @@ claudeConfigDir: "" # only when Claude Code runs with CLAUDE_CONFIG_DIR
 
 | Key | Default | Accepts |
 | --- | --- | --- |
+| `claude` | `true` | `true` or `false`. At least one of `claude` and `gemini` must be `true`. With `claude: false` the Claude-only settings (`mode`, `interval`, `idleInterval`, `notifyAuth`) have no effect and no Claude login is read. |
+| `gemini` | `false` | `true` or `false`. Shows Antigravity's usage. It needs the collector timer described below. |
+| `hidden` | `[]` | A list of bar ids. The widget shows each id in the settings page's list of limits; Antigravity's look like `agy:gemini-5h`. Hidden bars are not shown and send no alerts. |
+| `geminiMode` | `poll` | `poll` or `cache-only`. `cache-only` never runs agy and shows the numbers it last collected. |
+| `geminiInterval` | `10m` | A Go duration of at least `5m`. Each agy run starts a language server, so it is much costlier than a Claude request. |
 | `mode` | `hybrid` | `hybrid` or `cache-only`. See [cache-only mode](#cache-only-mode). |
 | `interval` | `5m` | A Go duration, such as `5m` or `90s`. At least `2m`. |
 | `idleInterval` | `20m` | A Go duration, no shorter than `interval`. |
@@ -84,6 +98,11 @@ Each key has an environment variable and a flag:
 
 | Key | Variable | Flag |
 | --- | --- | --- |
+| `claude` | `CLANKERWATCH_CLAUDE` | `--claude` |
+| `gemini` | `CLANKERWATCH_GEMINI` | `--gemini` |
+| `hidden` | `CLANKERWATCH_HIDDEN` | `--hidden` |
+| `geminiMode` | `CLANKERWATCH_GEMINI_MODE` | `--gemini-mode` |
+| `geminiInterval` | `CLANKERWATCH_GEMINI_INTERVAL` | `--gemini-interval` |
 | `mode` | `CLANKERWATCH_MODE` | `--mode` |
 | `interval` | `CLANKERWATCH_INTERVAL` | `--interval` |
 | `idleInterval` | `CLANKERWATCH_IDLE_INTERVAL` | `--idle-interval` |
@@ -153,3 +172,17 @@ Credit balances are shown but never alerted on.
 `interval` applies while Claude Code is in use, and `idleInterval` while it is not. Claude Code counts as in use when one of its session files changed in the last 10 minutes, or a session is busy in a running process.
 
 The floor of 2 minutes protects the usage endpoint's rate limit, which Claude Code shares. Shorter intervals rarely help: whenever Claude Code fetches usage itself, the daemon picks up that result for free. [How it works](/how-it-works/#scheduling) describes the full schedule.
+
+## Antigravity usage
+
+Setting `gemini: true` adds Antigravity's (`agy`) quota to the widget: for each model group a five-hour and a weekly limit, with the same colours, reset countdowns and threshold alerts as Claude's. Pick Claude, Gemini, or both. With both on, the panel shows one limit of each, and the popup lists every bar.
+
+The daemon never runs `agy`. Starting it launches a language server and may rewrite agy's own login, which the daemon's sandbox forbids, and the daemon may hold Claude Code's login. A separate user unit does it instead:
+
+```bash
+systemctl --user enable --now clankerwatch-agy.timer
+```
+
+The timer wakes `clankerwatch agy-poll` every two minutes, and it runs agy only once `geminiInterval` (ten minutes by default) has passed since the last attempt, failed or not. Each run calls `agy -p "/usage"`, writes `agy-usage.json` into the state directory, and exits at once while `gemini` is off. The daemon only reads that file. A failed run keeps the last good numbers and marks them as stale, and a group without a running window (agy reports the Unix epoch as its reset time) is left out.
+
+`clankerwatch agy-poll` finds `agy` on `PATH`, or at `~/.local/bin/agy`, where its installer puts it.

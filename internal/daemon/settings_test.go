@@ -620,31 +620,31 @@ func TestView(t *testing.T) {
 		{
 			name: "defaults", cfg: defaults, reload: reload,
 			want: `{"v":1,"file":"` + defaults.SettingsFile + `","mode":"hybrid","intervalSeconds":300,
-				"idleIntervalSeconds":1200,"minIntervalSeconds":120,"notify":[80,95],"notifyAuth":true,
+				"idleIntervalSeconds":1200,"minIntervalSeconds":120,"notify":[80,95],"notifyAuth":true,"claude":true,"gemini":false,"hidden":[],"geminiMode":"poll","geminiIntervalSeconds":600,"minGeminiIntervalSeconds":300,
 				"locked":{},"editable":true}`,
 		},
 		{
 			name: "nil lists", cfg: empty, reload: reload,
 			want: `{"v":1,"file":"` + defaults.SettingsFile + `","mode":"cache-only","intervalSeconds":210,
-				"idleIntervalSeconds":3600,"minIntervalSeconds":120,"notify":[],"notifyAuth":false,
+				"idleIntervalSeconds":3600,"minIntervalSeconds":120,"notify":[],"notifyAuth":false,"claude":true,"gemini":false,"hidden":[],"geminiMode":"poll","geminiIntervalSeconds":600,"minGeminiIntervalSeconds":300,
 				"locked":{},"editable":true}`,
 		},
 		{
 			name: "locked keys", cfg: locked, reload: reload,
 			want: `{"v":1,"file":"` + defaults.SettingsFile + `","mode":"hybrid","intervalSeconds":300,
-				"idleIntervalSeconds":1200,"minIntervalSeconds":120,"notify":[80,95],"notifyAuth":true,
+				"idleIntervalSeconds":1200,"minIntervalSeconds":120,"notify":[80,95],"notifyAuth":true,"claude":true,"gemini":false,"hidden":[],"geminiMode":"poll","geminiIntervalSeconds":600,"minGeminiIntervalSeconds":300,
 				"locked":{"interval":"CLANKERWATCH_INTERVAL","mode":"--mode"},"editable":true}`,
 		},
 		{
 			name: "no reload", cfg: defaults, reload: nil,
 			want: `{"v":1,"file":"` + defaults.SettingsFile + `","mode":"hybrid","intervalSeconds":300,
-				"idleIntervalSeconds":1200,"minIntervalSeconds":120,"notify":[80,95],"notifyAuth":true,
+				"idleIntervalSeconds":1200,"minIntervalSeconds":120,"notify":[80,95],"notifyAuth":true,"claude":true,"gemini":false,"hidden":[],"geminiMode":"poll","geminiIntervalSeconds":600,"minGeminiIntervalSeconds":300,
 				"locked":{},"editable":false}`,
 		},
 		{
 			name: "no settings file", cfg: noFile, reload: reload,
 			want: `{"v":1,"file":"","mode":"hybrid","intervalSeconds":300,
-				"idleIntervalSeconds":1200,"minIntervalSeconds":120,"notify":[80,95],"notifyAuth":true,
+				"idleIntervalSeconds":1200,"minIntervalSeconds":120,"notify":[80,95],"notifyAuth":true,"claude":true,"gemini":false,"hidden":[],"geminiMode":"poll","geminiIntervalSeconds":600,"minGeminiIntervalSeconds":300,
 				"locked":{},"editable":false}`,
 		},
 	}
@@ -660,7 +660,7 @@ func TestView(t *testing.T) {
 			var fields map[string]json.RawMessage
 
 			require.NoError(t, json.Unmarshal([]byte(view), &fields))
-			assert.Len(t, fields, 10, "the view has exactly the documented fields")
+			assert.Len(t, fields, 16, "the view has exactly the documented fields")
 		})
 	}
 }

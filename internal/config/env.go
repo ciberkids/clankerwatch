@@ -23,6 +23,21 @@ const (
 	// EnvNotifyAuth toggles the alert for a login that needs attention.
 	EnvNotifyAuth = "CLANKERWATCH_NOTIFY_AUTH"
 
+	// EnvClaude toggles the Claude Code source.
+	EnvClaude = "CLANKERWATCH_CLAUDE"
+
+	// EnvGemini toggles the Gemini (Antigravity) source.
+	EnvGemini = "CLANKERWATCH_GEMINI"
+
+	// EnvGeminiMode sets how Antigravity's usage is collected.
+	EnvGeminiMode = "CLANKERWATCH_GEMINI_MODE"
+
+	// EnvGeminiInterval sets how often agy is asked.
+	EnvGeminiInterval = "CLANKERWATCH_GEMINI_INTERVAL"
+
+	// EnvHidden lists the IDs of bars to hide, separated by commas.
+	EnvHidden = "CLANKERWATCH_HIDDEN"
+
 	// EnvLogLevel sets the minimum log level.
 	EnvLogLevel = "CLANKERWATCH_LOG_LEVEL"
 

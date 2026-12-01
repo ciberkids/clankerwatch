@@ -36,6 +36,21 @@ type File struct {
 	// NotifyAuth enables the alert for a login that needs attention.
 	NotifyAuth *bool `yaml:"notifyAuth"`
 
+	// Claude shows Claude Code's usage.
+	Claude *bool `yaml:"claude"`
+
+	// Gemini shows Antigravity's usage.
+	Gemini *bool `yaml:"gemini"`
+
+	// GeminiMode selects how Antigravity's usage is collected: poll or cache-only.
+	GeminiMode *string `yaml:"geminiMode"`
+
+	// GeminiInterval is how often agy is asked.
+	GeminiInterval *time.Duration `yaml:"geminiInterval"`
+
+	// Hidden lists the IDs of bars not to show.
+	Hidden *[]string `yaml:"hidden"`
+
 	// LogLevel is debug, info, warn, or error.
 	LogLevel *string `yaml:"logLevel"`
 
@@ -299,6 +314,15 @@ func (f File) Apply(cfg *Config) error {
 		cfg.Mode = mode
 	}
 
+	if f.GeminiMode != nil {
+		mode, err := ParseGeminiMode(*f.GeminiMode)
+		if err != nil {
+			return fmt.Errorf("geminiMode: %w", err)
+		}
+
+		cfg.GeminiMode = mode
+	}
+
 	if f.Notify != nil {
 		thresholds, err := NormalizeThresholds(*f.Notify)
 		if err != nil {
@@ -315,6 +339,10 @@ func (f File) Apply(cfg *Config) error {
 		}
 
 		cfg.LogLevel = level
+	}
+
+	if f.Hidden != nil {
+		cfg.Hidden = NormalizeHidden(*f.Hidden)
 	}
 
 	f.applyPlain(cfg)
@@ -337,6 +365,18 @@ func (f File) applyPlain(cfg *Config) {
 
 	if f.NotifyAuth != nil {
 		cfg.NotifyAuth = *f.NotifyAuth
+	}
+
+	if f.GeminiInterval != nil {
+		cfg.GeminiInterval = *f.GeminiInterval
+	}
+
+	if f.Claude != nil {
+		cfg.Claude = *f.Claude
+	}
+
+	if f.Gemini != nil {
+		cfg.Gemini = *f.Gemini
 	}
 
 	if f.ClaudeConfigDir != nil {

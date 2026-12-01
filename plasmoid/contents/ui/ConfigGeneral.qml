@@ -25,15 +25,26 @@ KCM.SimpleKCM {
     property string lastJson: ""
     property string errorText: ""
     property bool saving: false
+    // Every bar the daemon has, hidden or not, from its snapshot.
+    property var available: []
+    // The ids unticked in the list of limits.
+    property var hiddenIds: []
 
     readonly property bool running: watcher.registered
     readonly property bool editable: running && settings !== null && settings.editable
     readonly property var patch: buildPatch()
     readonly property string thresholdError: notifyEnabled.checked ? validateThresholds(thresholdsField.text) : ""
+    readonly property string sourceError: !claudeBox.checked && !geminiBox.checked
+        ? i18n("Turn on at least one source.") : ""
     readonly property bool unsavedChanges: editable && Object.keys(patch).length > 0
 
     // Keys the page edits, for the locked-settings message.
     readonly property var labels: ({
+        hidden: i18n("Limits to show"),
+        claude: i18n("Claude Code"),
+        gemini: i18n("Antigravity"),
+        geminiMode: i18n("Antigravity data source"),
+        geminiInterval: i18n("Antigravity interval"),
         mode: i18n("Data source"),
         interval: i18n("Active interval"),
         idleInterval: i18n("Idle interval"),
@@ -52,6 +63,29 @@ KCM.SimpleKCM {
             }
         }
         return held.join(", ");
+    }
+
+    // The available bars grouped by provider, for the list of limits.
+    readonly property var limitGroups: {
+        const names = { claude: i18n("Claude Code"), antigravity: i18n("Antigravity") };
+        const icons = { claude: Qt.resolvedUrl("../images/claude.svg"), antigravity: Qt.resolvedUrl("../images/antigravity.svg") };
+        const out = [];
+        const byProvider = {};
+        for (const b of available) {
+            let g = byProvider[b.provider];
+            if (!g) {
+                g = { provider: b.provider, title: names[b.provider] ?? b.provider, icon: icons[b.provider] ?? "", bars: [] };
+                byProvider[b.provider] = g;
+                out.push(g);
+            }
+            g.bars.push(b);
+        }
+        return out;
+    }
+
+    function setHidden(id: string, hide: bool) {
+        const rest = hiddenIds.filter(h => h !== id);
+        hiddenIds = hide ? rest.concat([id]) : rest;
     }
 
     function locked(key: string): bool {
@@ -97,6 +131,21 @@ KCM.SimpleKCM {
         if (!settings) {
             return out;
         }
+        if (claudeBox.checked !== settings.claude) {
+            out.claude = claudeBox.checked;
+        }
+        if (geminiBox.checked !== settings.gemini) {
+            out.gemini = geminiBox.checked;
+        }
+        if (!sameList(hiddenIds.slice().sort(), settings.hidden.slice().sort())) {
+            out.hidden = hiddenIds.slice().sort();
+        }
+        if (geminiModeBox.currentValue !== undefined && geminiModeBox.currentValue !== settings.geminiMode) {
+            out.geminiMode = geminiModeBox.currentValue;
+        }
+        if (geminiIntervalBox.value !== minutes(settings.geminiIntervalSeconds)) {
+            out.geminiIntervalSeconds = geminiIntervalBox.value * 60;
+        }
         if (modeBox.currentValue !== undefined && modeBox.currentValue !== settings.mode) {
             out.mode = modeBox.currentValue;
         }
@@ -118,7 +167,12 @@ KCM.SimpleKCM {
 
     // Puts the daemon's values into the controls.
     function loadControls() {
+        hiddenIds = settings.hidden ? settings.hidden.slice() : [];
+        claudeBox.checked = settings.claude !== false;
+        geminiBox.checked = settings.gemini === true;
         modeBox.currentIndex = Math.max(0, modeBox.indexOfValue(settings.mode));
+        geminiModeBox.currentIndex = Math.max(0, geminiModeBox.indexOfValue(settings.geminiMode));
+        geminiIntervalBox.value = minutes(settings.geminiIntervalSeconds);
         intervalBox.value = minutes(settings.intervalSeconds);
         idleBox.value = minutes(settings.idleIntervalSeconds);
         notifyEnabled.checked = settings.notify.length > 0;
@@ -126,7 +180,21 @@ KCM.SimpleKCM {
         notifyAuthBox.checked = settings.notifyAuth;
     }
 
+    // The bars the daemon has, so each can be ticked or unticked.
+    function readAvailable() {
+        const raw = props.properties.Snapshot;
+        try {
+            const s = JSON.parse(raw === undefined || raw === null ? "" : String(raw));
+            if (s && s.v === 1 && Array.isArray(s.available)) {
+                available = s.available;
+            }
+        } catch (e) {
+            // No snapshot yet: the list stays as it was.
+        }
+    }
+
     function readSettings() {
+        readAvailable();
         const raw = props.properties.Settings;
         // GetAll delivers a wrapped string and PropertiesChanged a plain one.
         const json = raw === undefined || raw === null ? "" : String(raw);
@@ -151,6 +219,10 @@ KCM.SimpleKCM {
 
     function saveConfig() {
         if (!unsavedChanges) {
+            return;
+        }
+        if (sourceError !== "") {
+            errorText = sourceError;
             return;
         }
         if (thresholdError !== "") {
@@ -242,10 +314,28 @@ KCM.SimpleKCM {
     Kirigami.FormLayout {
         enabled: page.editable
 
+        // ---- Claude Code -------------------------------------------------
+        RowLayout {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Claude Code")
+
+            Kirigami.Icon {
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                source: Qt.resolvedUrl("../images/claude.svg")
+                isMask: false
+            }
+        }
+        QQC2.CheckBox {
+            id: claudeBox
+            Kirigami.FormData.label: i18n("Show usage:")
+            enabled: !page.locked("claude")
+            text: i18n("Show Claude Code usage")
+        }
         QQC2.ComboBox {
             id: modeBox
             Kirigami.FormData.label: i18n("Data source:")
-            enabled: !page.locked("mode")
+            enabled: claudeBox.checked && !page.locked("mode")
             textRole: "text"
             valueRole: "value"
             model: [
@@ -263,14 +353,9 @@ KCM.SimpleKCM {
                 ? i18n("Never reads Claude Code's login or uses the network. Usage updates only when Claude Code saves it.")
                 : i18n("Reads Claude Code's login without changing it and asks the usage endpoint, using Claude Code's own result when it is newer.")
         }
-
-        Item {
-            Kirigami.FormData.isSection: true
-        }
-
         RowLayout {
             Kirigami.FormData.label: i18n("Check usage every:")
-            enabled: !page.locked("interval")
+            enabled: claudeBox.checked && !page.locked("interval")
 
             QQC2.SpinBox {
                 id: intervalBox
@@ -282,7 +367,7 @@ KCM.SimpleKCM {
             }
         }
         RowLayout {
-            enabled: !page.locked("idleInterval")
+            enabled: claudeBox.checked && !page.locked("idleInterval")
 
             QQC2.SpinBox {
                 id: idleBox
@@ -293,11 +378,71 @@ KCM.SimpleKCM {
                 text: i18np("minute while it is idle", "minutes while it is idle", idleBox.value)
             }
         }
-
-        Item {
-            Kirigami.FormData.isSection: true
+        QQC2.CheckBox {
+            id: notifyAuthBox
+            enabled: claudeBox.checked && !page.locked("notifyAuth")
+            text: i18n("Alert when the Claude Code login needs attention")
         }
 
+        // ---- Antigravity -------------------------------------------------
+        RowLayout {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Antigravity")
+
+            Kirigami.Icon {
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                source: Qt.resolvedUrl("../images/antigravity.svg")
+                isMask: false
+            }
+        }
+        QQC2.CheckBox {
+            id: geminiBox
+            Kirigami.FormData.label: i18n("Show usage:")
+            enabled: !page.locked("gemini")
+            text: i18n("Show Antigravity (Gemini) usage")
+        }
+        QQC2.ComboBox {
+            id: geminiModeBox
+            Kirigami.FormData.label: i18n("Data source:")
+            enabled: geminiBox.checked && !page.locked("geminiMode")
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { text: i18n("Ask agy for its usage"), value: "poll" },
+                { text: i18n("Last collected numbers only"), value: "cache-only" },
+            ]
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: page.sourceError !== "" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+            text: page.sourceError !== "" ? page.sourceError
+                : (geminiModeBox.currentValue === "cache-only"
+                    ? i18n("Never runs agy. The numbers only change when you run: clankerwatch agy-poll --force")
+                    : i18n("A separate timer runs agy, because it cannot run inside the daemon's sandbox. Enable it once with: systemctl --user enable --now clankerwatch-agy.timer"))
+        }
+        RowLayout {
+            Kirigami.FormData.label: i18n("Ask agy every:")
+            enabled: geminiBox.checked && geminiModeBox.currentValue === "poll" && !page.locked("geminiInterval")
+
+            QQC2.SpinBox {
+                id: geminiIntervalBox
+                from: page.settings ? page.minutes(page.settings.minGeminiIntervalSeconds) : 5
+                to: 1440
+            }
+            QQC2.Label {
+                text: i18np("minute", "minutes", geminiIntervalBox.value)
+            }
+        }
+
+        // ---- Shared ------------------------------------------------------
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Alerts")
+        }
         RowLayout {
             Kirigami.FormData.label: i18n("Notifications:")
             enabled: !page.locked("notify")
@@ -322,10 +467,51 @@ KCM.SimpleKCM {
             color: Kirigami.Theme.negativeTextColor
             font: Kirigami.Theme.smallFont
         }
-        QQC2.CheckBox {
-            id: notifyAuthBox
-            enabled: !page.locked("notifyAuth")
-            text: i18n("When the Claude Code login needs attention")
+
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Limits")
+            visible: page.limitGroups.length > 0
+        }
+
+        Repeater {
+            model: page.limitGroups
+            delegate: ColumnLayout {
+                id: limitGroup
+                required property int index
+                required property var modelData
+                Kirigami.FormData.label: limitGroup.index === 0 ? i18n("Limits to show:") : ""
+                Kirigami.FormData.labelAlignment: Qt.AlignTop
+                spacing: Kirigami.Units.smallSpacing
+
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Icon {
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                        source: limitGroup.modelData.icon
+                        isMask: false
+                    }
+                    QQC2.Label {
+                        text: limitGroup.modelData.title
+                        font.weight: Font.DemiBold
+                        textFormat: Text.PlainText
+                    }
+                }
+                Repeater {
+                    model: limitGroup.modelData.bars
+                    delegate: QQC2.CheckBox {
+                        id: limitBox
+                        required property var modelData
+                        Layout.leftMargin: Kirigami.Units.largeSpacing
+                        enabled: !page.locked("hidden")
+                        text: limitBox.modelData.label
+                        checked: page.hiddenIds.indexOf(limitBox.modelData.id) < 0
+                        onToggled: page.setHidden(limitBox.modelData.id, !checked)
+                    }
+                }
+            }
         }
 
         Item {

@@ -99,6 +99,7 @@ func testOptions() Options {
 		Warn:       80,
 		Crit:       95,
 		NotifyAuth: true,
+		Claude:     true,
 	}
 }
 

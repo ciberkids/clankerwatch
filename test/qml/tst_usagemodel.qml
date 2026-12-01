@@ -86,5 +86,44 @@ Item {
             compare(model.panelBars[0].percent, 0);
             compare(model.panelBars[0].level, 0);
         }
+
+        // The group tags come from the daemon: Gemini bars carry "gemini".
+        function gem(short, percent) {
+            const b = bar(short, percent);
+            b.group = "gemini";
+            b.provider = "antigravity";
+            return b;
+        }
+
+        function test_bothSourcesShowOneLimitOfEach() {
+            const model = modelWith([bar("5h", 66), bar("7d", 17), gem("5h", 90), gem("7d", 30)], Date.now());
+            compare(shorts(model), ["5h", "5h"]);
+        }
+
+        function test_geminiOnlyShowsItsTwoLimits() {
+            const model = modelWith([gem("5h", 90), gem("7d", 30)], Date.now());
+            compare(shorts(model), ["5h", "7d"]);
+        }
+
+        function test_claudeOffNoDataExplainsAntigravity() {
+            const model = createTemporaryObject(modelComponent, root);
+            model.snapshot = { status: "no_data", claude: false, gemini: true, geminiStatus: "no_data",
+                               message: "not collected yet", plan: "", fetchedAtMs: 0, bars: [] };
+            compare(model.emptyState.title, "No Antigravity usage yet");
+        }
+
+        function test_sectionsGroupRowsByProvider() {
+            const model = modelWith([bar("5h", 66), bar("7d", 17), gem("5h", 90)], Date.now());
+            compare(model.sections.map(s => s.provider), ["claude", "antigravity"]);
+            compare(model.sections[0].rows.length, 2);
+            compare(model.sections[1].rows.length, 1);
+            compare(model.sections[1].title, "Antigravity");
+        }
+
+        function test_staleGeminiIsNotedInTheFooter() {
+            const model = modelWith([bar("5h", 66), gem("5h", 90)], Date.now());
+            model.snapshot = Object.assign({}, model.snapshot, { claude: true, gemini: true, geminiStatus: "stale" });
+            verify(model.footerText.indexOf("Antigravity data is stale") >= 0);
+        }
     }
 }
