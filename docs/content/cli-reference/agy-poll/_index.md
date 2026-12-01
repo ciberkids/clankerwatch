@@ -8,8 +8,9 @@ Run agy once, read its quota, and write the result where the daemon reads it.
 
 The daemon never starts agy itself: agy starts a language server and may
 rewrite its own login, which the daemon's sandbox forbids. Run this from the
-clankerwatch-agy.timer user unit. It does nothing, and exits successfully,
-when the gemini setting is off.
+clankerwatch-agy.timer user unit, which wakes it every couple of minutes. It
+runs agy only once geminiInterval has passed since the last attempt, and does
+nothing, successfully, while gemini is off or geminiMode is cache-only.
 
 ## Usage
 
@@ -31,6 +32,12 @@ clankerwatch agy-poll --gemini
 systemctl --user enable --now clankerwatch-agy.timer
 ```
 
+## Options
+
+| Flag | Short | Default | Type | Description |
+| --- | --- | --- | --- | --- |
+| `--force` |  | `false` | bool | run agy now, ignoring the interval and the cache-only mode |
+
 ## Global options
 
 These settings flags are accepted by every command. See [Configuration](/configuration/) for how they combine with environment variables and the settings file.
@@ -41,6 +48,8 @@ These settings flags are accepted by every command. See [Configuration](/configu
 | `--claude-config-dir` |  | `""` | string | Claude Code's config directory ($CLAUDE_CONFIG_DIR) |
 | `--config` |  | `""` | string | YAML settings file, default $XDG_CONFIG_HOME/clankerwatch/config.yaml ($CLANKERWATCH_CONFIG) |
 | `--gemini` |  | `false` | bool | show Antigravity (agy) usage, which `clankerwatch agy-poll` collects ($CLANKERWATCH_GEMINI) |
+| `--gemini-interval` |  | `10m0s` | duration | how often agy is asked, at least 5m ($CLANKERWATCH_GEMINI_INTERVAL) |
+| `--gemini-mode` |  | `poll` | string | Antigravity data source: poll to run agy, or cache-only to never run it ($CLANKERWATCH_GEMINI_MODE) |
 | `--hidden` |  | `""` | string | IDs of bars to hide, separated by commas ($CLANKERWATCH_HIDDEN) |
 | `--idle-interval` |  | `20m0s` | duration | polling interval while Claude Code is idle ($CLANKERWATCH_IDLE_INTERVAL) |
 | `--interval` |  | `5m0s` | duration | polling interval while Claude Code is active, at least 2m ($CLANKERWATCH_INTERVAL) |

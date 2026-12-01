@@ -13,9 +13,24 @@ import (
 	"github.com/nicholas-fedor/clankerwatch/internal/usage"
 )
 
-// geminiStaleAfter is how old the agy cache may be before the widget calls it
-// stale. The poller runs every ten minutes.
-const geminiStaleAfter = 35 * time.Minute
+// geminiStaleFactor and geminiStaleSlack set when the agy cache is called
+// stale: three missed polls plus a few minutes for a slow run.
+const (
+	geminiStaleFactor = 3
+	geminiStaleSlack  = 5 * time.Minute
+
+	// geminiDefaultInterval applies when the options carry no interval.
+	geminiDefaultInterval = 10 * time.Minute
+)
+
+// geminiStaleAfter is how old the agy cache may be before the widget calls it stale.
+func geminiStaleAfter(interval time.Duration) time.Duration {
+	if interval <= 0 {
+		interval = geminiDefaultInterval
+	}
+
+	return geminiStaleFactor*interval + geminiStaleSlack
+}
 
 // Gemini states published in the snapshot.
 const (
@@ -68,7 +83,7 @@ func (e *Engine) observeGemini(ctx context.Context, now time.Time) {
 
 		e.gemini = geminiData{state: GeminiError, message: "The Antigravity usage cache cannot be read"}
 	default:
-		e.gemini = geminiFrom(cache, now)
+		e.gemini = geminiFrom(cache, now, e.opt.GeminiInterval)
 	}
 }
 
@@ -77,16 +92,17 @@ func (e *Engine) observeGemini(ctx context.Context, now time.Time) {
 // Parameters:
 //   - cache: what the poller wrote.
 //   - now: the current time.
+//   - interval: how often the poller runs.
 //
 // Returns:
 //   - geminiData: the bars and their state.
-func geminiFrom(cache agy.Cache, now time.Time) geminiData {
+func geminiFrom(cache agy.Cache, now time.Time, interval time.Duration) geminiData {
 	data := geminiData{fetchedAt: cache.FetchedAt, state: GeminiOK, message: "", bars: agy.Bars(cache.Buckets)}
 
 	switch {
 	case cache.Error != "":
 		data.state, data.message = GeminiError, cache.Error
-	case now.Sub(cache.FetchedAt) > geminiStaleAfter:
+	case now.Sub(cache.FetchedAt) > geminiStaleAfter(interval):
 		data.state, data.message = GeminiStale, "The Antigravity usage has not been refreshed for a while"
 	}
 

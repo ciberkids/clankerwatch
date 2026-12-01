@@ -18,6 +18,13 @@
 #claude: true
 #gemini: false
 
+# How Antigravity's usage is collected. poll runs agy through the collector
+# timer; cache-only never runs agy and shows the last numbers it collected.
+# geminiInterval is how often agy is asked, at least 5m: each run starts a
+# language server.
+#geminiMode: poll
+#geminiInterval: 10m
+
 # Bars to hide, by id. The settings page lists every bar with a check box;
 # ids look like agy:gemini-5h for Antigravity and session or weekly_all for
 # Claude. Hidden bars neither show nor alert.

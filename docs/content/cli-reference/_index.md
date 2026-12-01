@@ -62,6 +62,8 @@ Every command accepts these settings flags. A flag overrides its environment var
 | `--claude-config-dir` |  | `""` | string | Claude Code's config directory ($CLAUDE_CONFIG_DIR) |
 | `--config` |  | `""` | string | YAML settings file, default $XDG_CONFIG_HOME/clankerwatch/config.yaml ($CLANKERWATCH_CONFIG) |
 | `--gemini` |  | `false` | bool | show Antigravity (agy) usage, which `clankerwatch agy-poll` collects ($CLANKERWATCH_GEMINI) |
+| `--gemini-interval` |  | `10m0s` | duration | how often agy is asked, at least 5m ($CLANKERWATCH_GEMINI_INTERVAL) |
+| `--gemini-mode` |  | `poll` | string | Antigravity data source: poll to run agy, or cache-only to never run it ($CLANKERWATCH_GEMINI_MODE) |
 | `--hidden` |  | `""` | string | IDs of bars to hide, separated by commas ($CLANKERWATCH_HIDDEN) |
 | `--idle-interval` |  | `20m0s` | duration | polling interval while Claude Code is idle ($CLANKERWATCH_IDLE_INTERVAL) |
 | `--interval` |  | `5m0s` | duration | polling interval while Claude Code is active, at least 2m ($CLANKERWATCH_INTERVAL) |

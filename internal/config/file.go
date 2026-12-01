@@ -42,6 +42,12 @@ type File struct {
 	// Gemini shows Antigravity's usage.
 	Gemini *bool `yaml:"gemini"`
 
+	// GeminiMode selects how Antigravity's usage is collected: poll or cache-only.
+	GeminiMode *string `yaml:"geminiMode"`
+
+	// GeminiInterval is how often agy is asked.
+	GeminiInterval *time.Duration `yaml:"geminiInterval"`
+
 	// Hidden lists the IDs of bars not to show.
 	Hidden *[]string `yaml:"hidden"`
 
@@ -308,6 +314,15 @@ func (f File) Apply(cfg *Config) error {
 		cfg.Mode = mode
 	}
 
+	if f.GeminiMode != nil {
+		mode, err := ParseGeminiMode(*f.GeminiMode)
+		if err != nil {
+			return fmt.Errorf("geminiMode: %w", err)
+		}
+
+		cfg.GeminiMode = mode
+	}
+
 	if f.Notify != nil {
 		thresholds, err := NormalizeThresholds(*f.Notify)
 		if err != nil {
@@ -350,6 +365,10 @@ func (f File) applyPlain(cfg *Config) {
 
 	if f.NotifyAuth != nil {
 		cfg.NotifyAuth = *f.NotifyAuth
+	}
+
+	if f.GeminiInterval != nil {
+		cfg.GeminiInterval = *f.GeminiInterval
 	}
 
 	if f.Claude != nil {

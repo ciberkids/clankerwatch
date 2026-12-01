@@ -109,3 +109,33 @@ func TestReadCacheMissing(t *testing.T) {
 		t.Fatalf("got %v, want ErrNoCache", err)
 	}
 }
+
+func TestDueWaitsOutTheIntervalAfterAFailure(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "agy-usage.json")
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+
+	if !agy.Due(path, now, 10*time.Minute) {
+		t.Fatal("a missing cache is always due")
+	}
+
+	good := func(context.Context) ([]byte, error) { return sample(t), nil }
+	bad := func(context.Context) ([]byte, error) { return nil, errors.New("boom") }
+
+	_ = agy.Poll(context.Background(), good, path, now)
+
+	if agy.Due(path, now.Add(5*time.Minute), 10*time.Minute) {
+		t.Error("not due five minutes after a success")
+	}
+
+	_ = agy.Poll(context.Background(), bad, path, now.Add(20*time.Minute))
+
+	if agy.Due(path, now.Add(25*time.Minute), 10*time.Minute) {
+		t.Error("a failure must not be retried before the interval passes")
+	}
+
+	if !agy.Due(path, now.Add(31*time.Minute), 10*time.Minute) {
+		t.Error("due once the interval has passed since the failed attempt")
+	}
+}

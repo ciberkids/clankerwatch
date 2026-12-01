@@ -57,6 +57,12 @@ const (
 	// KeyGemini is the Gemini source key.
 	KeyGemini = "gemini"
 
+	// KeyGeminiMode is the Antigravity data source key.
+	KeyGeminiMode = "geminiMode"
+
+	// KeyGeminiInterval is the agy polling interval key.
+	KeyGeminiInterval = "geminiInterval"
+
 	// KeyHidden is the hidden bars key.
 	KeyHidden = "hidden"
 
@@ -220,6 +226,8 @@ func (f File) entries() []entry {
 	add(f.IdleInterval != nil, KeyIdleInterval, func() any { return FormatDuration(*f.IdleInterval) })
 	add(f.Notify != nil, KeyNotify, func() any { return *f.Notify })
 	add(f.NotifyAuth != nil, KeyNotifyAuth, func() any { return *f.NotifyAuth })
+	add(f.GeminiMode != nil, KeyGeminiMode, func() any { return *f.GeminiMode })
+	add(f.GeminiInterval != nil, KeyGeminiInterval, func() any { return FormatDuration(*f.GeminiInterval) })
 	add(f.Hidden != nil, KeyHidden, func() any { return *f.Hidden })
 	add(f.Claude != nil, KeyClaude, func() any { return *f.Claude })
 	add(f.Gemini != nil, KeyGemini, func() any { return *f.Gemini })
@@ -258,6 +266,14 @@ func (f File) with(patch File) File {
 
 	if patch.Hidden != nil {
 		out.Hidden = patch.Hidden
+	}
+
+	if patch.GeminiMode != nil {
+		out.GeminiMode = patch.GeminiMode
+	}
+
+	if patch.GeminiInterval != nil {
+		out.GeminiInterval = patch.GeminiInterval
 	}
 
 	return out.withPlain(patch)

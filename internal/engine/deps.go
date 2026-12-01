@@ -4,6 +4,8 @@
 package engine
 
 import (
+	"time"
+
 	"github.com/nicholas-fedor/clankerwatch/internal/config"
 	"github.com/nicholas-fedor/clankerwatch/internal/schedule"
 )
@@ -58,6 +60,9 @@ type Options struct {
 	// NotifyAuth enables the login alert.
 	NotifyAuth bool
 
+	// GeminiInterval is how often agy is asked; the cache is stale after a few.
+	GeminiInterval time.Duration
+
 	// Hidden lists the IDs of bars that are not shown and never alert.
 	Hidden []string
 
@@ -79,14 +84,15 @@ func OptionsFrom(cfg config.Config) Options {
 	warn, crit := cfg.ColorThresholds()
 
 	return Options{
-		Mode:       cfg.Mode,
-		Policy:     schedule.DefaultPolicy(cfg.Interval, cfg.IdleInterval),
-		Thresholds: cfg.Thresholds,
-		Warn:       warn,
-		Crit:       crit,
-		NotifyAuth: cfg.NotifyAuth,
-		Hidden:     cfg.Hidden,
-		Claude:     cfg.Claude,
-		Gemini:     cfg.Gemini,
+		Mode:           cfg.Mode,
+		Policy:         schedule.DefaultPolicy(cfg.Interval, cfg.IdleInterval),
+		Thresholds:     cfg.Thresholds,
+		Warn:           warn,
+		Crit:           crit,
+		NotifyAuth:     cfg.NotifyAuth,
+		GeminiInterval: cfg.GeminiInterval,
+		Hidden:         cfg.Hidden,
+		Claude:         cfg.Claude,
+		Gemini:         cfg.Gemini,
 	}
 }

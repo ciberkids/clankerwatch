@@ -94,15 +94,15 @@ func ExecRunner(binary, logFile string) Runner {
 func Poll(ctx context.Context, run Runner, path string, now time.Time) error {
 	buckets, err := collect(ctx, run)
 	if err == nil {
-		return WriteCache(path, Cache{V: cacheVersion, FetchedAt: now, Error: "", Buckets: buckets})
+		return WriteCache(path, Cache{V: cacheVersion, FetchedAt: now, AttemptedAt: now, Error: "", Buckets: buckets})
 	}
 
 	previous, readErr := ReadCache(path)
 	if readErr != nil {
-		previous = Cache{V: cacheVersion, FetchedAt: time.Time{}, Error: "", Buckets: nil}
+		previous = Cache{V: cacheVersion, FetchedAt: time.Time{}, AttemptedAt: time.Time{}, Error: "", Buckets: nil}
 	}
 
-	previous.Error = err.Error()
+	previous.Error, previous.AttemptedAt = err.Error(), now
 
 	writeErr := WriteCache(path, previous)
 	if writeErr != nil {
@@ -128,4 +128,28 @@ func collect(ctx context.Context, run Runner) ([]Bucket, error) {
 	}
 
 	return Parse(raw)
+}
+
+// Due reports whether agy should be asked now.
+//
+// Parameters:
+//   - path: the cache file.
+//   - now: the current time.
+//   - interval: how long to wait after the last attempt.
+//
+// Returns:
+//   - bool: true without a readable cache, or once interval has passed since
+//     the last attempt, successful or not.
+func Due(path string, now time.Time, interval time.Duration) bool {
+	cache, err := ReadCache(path)
+	if err != nil {
+		return true
+	}
+
+	last := cache.AttemptedAt
+	if last.IsZero() {
+		last = cache.FetchedAt
+	}
+
+	return now.Sub(last) >= interval
 }

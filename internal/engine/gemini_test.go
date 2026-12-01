@@ -104,14 +104,14 @@ func TestStaleAndFailedGeminiReadings(t *testing.T) {
 
 	now := time.Now()
 
-	stale := geminiFrom(geminiCache(now.Add(-time.Hour)), now)
+	stale := geminiFrom(geminiCache(now.Add(-time.Hour)), now, 10*time.Minute)
 	assert.Equal(t, GeminiStale, stale.state)
 	assert.NotEmpty(t, stale.bars, "stale numbers are still shown")
 
 	failed := geminiCache(now)
 	failed.Error = "run agy: exit status 1"
 
-	got := geminiFrom(failed, now)
+	got := geminiFrom(failed, now, 10*time.Minute)
 	assert.Equal(t, GeminiError, got.state)
 	assert.Equal(t, failed.Error, got.message)
 	assert.NotEmpty(t, got.bars, "the last good reading survives a failed poll")

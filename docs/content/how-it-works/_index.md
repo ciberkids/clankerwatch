@@ -191,6 +191,9 @@ Each entry in `bars`:
 | `minIntervalSeconds` | number | The shortest allowed interval, `120` |
 | `notify` | array | The alert thresholds in percent, empty when alerts are off |
 | `notifyAuth` | boolean | Whether the login alert is on |
+| `geminiMode` | string | `poll` or `cache-only` |
+| `geminiIntervalSeconds` | number | The interval between agy runs |
+| `minGeminiIntervalSeconds` | number | The shortest allowed interval, `300` |
 | `hidden` | array | The ids of the limits the user hid |
 | `claude` | boolean | Whether Claude Code's usage is shown |
 | `gemini` | boolean | Whether Antigravity's usage is shown |
@@ -198,7 +201,7 @@ Each entry in `bars`:
 | `file` | string | The settings file path |
 | `editable` | boolean | `false` when the daemon cannot change settings, such as in demo mode |
 
-`SetSettings` takes a JSON object with any of `mode`, `intervalSeconds`, `idleIntervalSeconds`, `notify`, `notifyAuth`, `hidden`, `claude`, and `gemini`. Absent fields stay unchanged, and unknown fields are rejected:
+`SetSettings` takes a JSON object with any of `mode`, `intervalSeconds`, `idleIntervalSeconds`, `notify`, `notifyAuth`, `hidden`, `claude`, `gemini`, `geminiMode`, and `geminiIntervalSeconds`. Absent fields stay unchanged, and unknown fields are rejected:
 
 ```bash
 busctl --user call com.nickfedor.ClankerWatch1 \

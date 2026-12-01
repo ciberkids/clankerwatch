@@ -65,8 +65,12 @@ type Bucket struct {
 
 // Cache is the file `clankerwatch agy-poll` writes.
 type Cache struct {
-	// FetchedAt is when agy was last asked.
+	// FetchedAt is when the Buckets were read, which is the last success.
 	FetchedAt time.Time `json:"fetchedAt"`
+
+	// AttemptedAt is when agy was last asked, successfully or not. It lets the
+	// poller wait out the interval after a failure instead of retrying at once.
+	AttemptedAt time.Time `json:"attemptedAt"`
 
 	// Error is why the last attempt failed, or empty. Buckets then hold the
 	// last good reading.

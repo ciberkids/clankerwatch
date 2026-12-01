@@ -61,6 +61,12 @@ type Config struct {
 	// Hidden lists the IDs of bars the user chose not to see, sorted and unique.
 	Hidden []string
 
+	// GeminiMode is how Antigravity's usage is collected: poll or cache-only.
+	GeminiMode Mode
+
+	// GeminiInterval is how often agy is asked while Gemini is on.
+	GeminiInterval time.Duration
+
 	// Gemini shows Antigravity's (agy's) usage. Its numbers come from the
 	// file that `clankerwatch agy-poll` writes, never from the daemon itself.
 	Gemini bool
@@ -73,6 +79,18 @@ const (
 
 	// ModeCacheOnly never reads credentials or uses the network.
 	ModeCacheOnly Mode = "cache-only"
+
+	// ModePoll runs agy to collect Antigravity's usage. It is only valid as a
+	// GeminiMode; the other value is ModeCacheOnly, which never runs agy.
+	ModePoll Mode = "poll"
+
+	// MinGeminiInterval is the shortest allowed interval between agy runs. Each
+	// run starts a language server, so it is far more expensive than a Claude
+	// usage request.
+	MinGeminiInterval = 5 * time.Minute
+
+	// DefaultGeminiInterval is how often agy is asked by default.
+	DefaultGeminiInterval = 10 * time.Minute
 
 	// MinInterval is the shortest allowed polling interval. The usage endpoint
 	// allows only a handful of requests every few minutes.
@@ -122,6 +140,9 @@ var (
 	// ErrInvalidLogLevel indicates a log level other than debug, info, warn, or error.
 	ErrInvalidLogLevel = errors.New("invalid log level")
 
+	// ErrGeminiIntervalTooShort indicates an agy interval below MinGeminiInterval.
+	ErrGeminiIntervalTooShort = errors.New("gemini interval is below the minimum")
+
 	// ErrNoSource indicates that neither Claude nor Gemini is enabled.
 	ErrNoSource = errors.New("no usage source is enabled: turn on claude, gemini, or both")
 
@@ -149,19 +170,21 @@ func DefaultThresholds() []float64 {
 //   - Config: default settings rooted in dirs.
 func Default(dirs Dirs) Config {
 	return Config{
-		Mode:         ModeHybrid,
-		Interval:     DefaultInterval,
-		IdleInterval: DefaultIdleInterval,
-		Thresholds:   DefaultThresholds(),
-		NotifyAuth:   true,
-		Claude:       true,
-		Gemini:       false,
-		ClaudeDir:    "",
-		Home:         dirs.Home,
-		StateDir:     dirs.AppStateDir(),
-		SettingsFile: "",
-		Overrides:    map[string]string{},
-		LogLevel:     slog.LevelInfo,
+		Mode:           ModeHybrid,
+		Interval:       DefaultInterval,
+		IdleInterval:   DefaultIdleInterval,
+		Thresholds:     DefaultThresholds(),
+		NotifyAuth:     true,
+		Claude:         true,
+		Gemini:         false,
+		GeminiMode:     ModePoll,
+		GeminiInterval: DefaultGeminiInterval,
+		ClaudeDir:      "",
+		Home:           dirs.Home,
+		StateDir:       dirs.AppStateDir(),
+		SettingsFile:   "",
+		Overrides:      map[string]string{},
+		LogLevel:       slog.LevelInfo,
 	}
 }
 
@@ -177,6 +200,23 @@ func ParseMode(value string) (Mode, error) {
 	mode := Mode(strings.TrimSpace(value))
 	if mode != ModeHybrid && mode != ModeCacheOnly {
 		return "", fmt.Errorf("%w %q: want %q or %q", ErrInvalidMode, value, ModeHybrid, ModeCacheOnly)
+	}
+
+	return mode, nil
+}
+
+// ParseGeminiMode validates the Antigravity data source name.
+//
+// Parameters:
+//   - value: poll or cache-only.
+//
+// Returns:
+//   - Mode: the parsed mode.
+//   - error: ErrInvalidMode for any other value.
+func ParseGeminiMode(value string) (Mode, error) {
+	mode := Mode(strings.TrimSpace(value))
+	if mode != ModePoll && mode != ModeCacheOnly {
+		return "", fmt.Errorf("%w %q: want %q or %q", ErrInvalidMode, value, ModePoll, ModeCacheOnly)
 	}
 
 	return mode, nil
@@ -337,6 +377,15 @@ func (c Config) Validate() error {
 		if !inPercentRange(threshold) {
 			return fmt.Errorf("%w: %v", ErrInvalidThreshold, threshold)
 		}
+	}
+
+	_, err = ParseGeminiMode(string(c.GeminiMode))
+	if err != nil {
+		return err
+	}
+
+	if c.GeminiInterval < MinGeminiInterval {
+		return fmt.Errorf("%w: %v < %v", ErrGeminiIntervalTooShort, c.GeminiInterval, MinGeminiInterval)
 	}
 
 	if !c.Claude && !c.Gemini {

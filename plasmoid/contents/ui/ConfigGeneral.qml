@@ -43,6 +43,8 @@ KCM.SimpleKCM {
         hidden: i18n("Limits to show"),
         claude: i18n("Claude Code"),
         gemini: i18n("Antigravity"),
+        geminiMode: i18n("Antigravity data source"),
+        geminiInterval: i18n("Antigravity interval"),
         mode: i18n("Data source"),
         interval: i18n("Active interval"),
         idleInterval: i18n("Idle interval"),
@@ -138,6 +140,12 @@ KCM.SimpleKCM {
         if (!sameList(hiddenIds.slice().sort(), settings.hidden.slice().sort())) {
             out.hidden = hiddenIds.slice().sort();
         }
+        if (geminiModeBox.currentValue !== undefined && geminiModeBox.currentValue !== settings.geminiMode) {
+            out.geminiMode = geminiModeBox.currentValue;
+        }
+        if (geminiIntervalBox.value !== minutes(settings.geminiIntervalSeconds)) {
+            out.geminiIntervalSeconds = geminiIntervalBox.value * 60;
+        }
         if (modeBox.currentValue !== undefined && modeBox.currentValue !== settings.mode) {
             out.mode = modeBox.currentValue;
         }
@@ -163,6 +171,8 @@ KCM.SimpleKCM {
         claudeBox.checked = settings.claude !== false;
         geminiBox.checked = settings.gemini === true;
         modeBox.currentIndex = Math.max(0, modeBox.indexOfValue(settings.mode));
+        geminiModeBox.currentIndex = Math.max(0, geminiModeBox.indexOfValue(settings.geminiMode));
+        geminiIntervalBox.value = minutes(settings.geminiIntervalSeconds);
         intervalBox.value = minutes(settings.intervalSeconds);
         idleBox.value = minutes(settings.idleIntervalSeconds);
         notifyEnabled.checked = settings.notify.length > 0;
@@ -304,33 +314,24 @@ KCM.SimpleKCM {
     Kirigami.FormLayout {
         enabled: page.editable
 
+        // ---- Claude Code -------------------------------------------------
+        RowLayout {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Claude Code")
+
+            Kirigami.Icon {
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                source: Qt.resolvedUrl("../images/claude.svg")
+                isMask: false
+            }
+        }
         QQC2.CheckBox {
             id: claudeBox
-            Kirigami.FormData.label: i18n("Show usage from:")
+            Kirigami.FormData.label: i18n("Show usage:")
             enabled: !page.locked("claude")
-            text: i18n("Claude Code")
+            text: i18n("Show Claude Code usage")
         }
-        QQC2.CheckBox {
-            id: geminiBox
-            enabled: !page.locked("gemini")
-            text: i18n("Antigravity (Gemini)")
-        }
-        QQC2.Label {
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
-            wrapMode: Text.Wrap
-            font: Kirigami.Theme.smallFont
-            color: page.sourceError !== "" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
-            text: page.sourceError !== "" ? page.sourceError
-                : (geminiBox.checked
-                    ? i18n("Antigravity usage is collected by a separate timer: systemctl --user enable --now clankerwatch-agy.timer")
-                    : i18n("Either source, or both, can be shown."))
-        }
-
-        Item {
-            Kirigami.FormData.isSection: true
-        }
-
         QQC2.ComboBox {
             id: modeBox
             Kirigami.FormData.label: i18n("Data source:")
@@ -352,11 +353,6 @@ KCM.SimpleKCM {
                 ? i18n("Never reads Claude Code's login or uses the network. Usage updates only when Claude Code saves it.")
                 : i18n("Reads Claude Code's login without changing it and asks the usage endpoint, using Claude Code's own result when it is newer.")
         }
-
-        Item {
-            Kirigami.FormData.isSection: true
-        }
-
         RowLayout {
             Kirigami.FormData.label: i18n("Check usage every:")
             enabled: claudeBox.checked && !page.locked("interval")
@@ -382,11 +378,71 @@ KCM.SimpleKCM {
                 text: i18np("minute while it is idle", "minutes while it is idle", idleBox.value)
             }
         }
-
-        Item {
-            Kirigami.FormData.isSection: true
+        QQC2.CheckBox {
+            id: notifyAuthBox
+            enabled: claudeBox.checked && !page.locked("notifyAuth")
+            text: i18n("Alert when the Claude Code login needs attention")
         }
 
+        // ---- Antigravity -------------------------------------------------
+        RowLayout {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Antigravity")
+
+            Kirigami.Icon {
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                source: Qt.resolvedUrl("../images/antigravity.svg")
+                isMask: false
+            }
+        }
+        QQC2.CheckBox {
+            id: geminiBox
+            Kirigami.FormData.label: i18n("Show usage:")
+            enabled: !page.locked("gemini")
+            text: i18n("Show Antigravity (Gemini) usage")
+        }
+        QQC2.ComboBox {
+            id: geminiModeBox
+            Kirigami.FormData.label: i18n("Data source:")
+            enabled: geminiBox.checked && !page.locked("geminiMode")
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { text: i18n("Ask agy for its usage"), value: "poll" },
+                { text: i18n("Last collected numbers only"), value: "cache-only" },
+            ]
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: page.sourceError !== "" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+            text: page.sourceError !== "" ? page.sourceError
+                : (geminiModeBox.currentValue === "cache-only"
+                    ? i18n("Never runs agy. The numbers only change when you run: clankerwatch agy-poll --force")
+                    : i18n("A separate timer runs agy, because it cannot run inside the daemon's sandbox. Enable it once with: systemctl --user enable --now clankerwatch-agy.timer"))
+        }
+        RowLayout {
+            Kirigami.FormData.label: i18n("Ask agy every:")
+            enabled: geminiBox.checked && geminiModeBox.currentValue === "poll" && !page.locked("geminiInterval")
+
+            QQC2.SpinBox {
+                id: geminiIntervalBox
+                from: page.settings ? page.minutes(page.settings.minGeminiIntervalSeconds) : 5
+                to: 1440
+            }
+            QQC2.Label {
+                text: i18np("minute", "minutes", geminiIntervalBox.value)
+            }
+        }
+
+        // ---- Shared ------------------------------------------------------
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Alerts")
+        }
         RowLayout {
             Kirigami.FormData.label: i18n("Notifications:")
             enabled: !page.locked("notify")
@@ -411,18 +467,10 @@ KCM.SimpleKCM {
             color: Kirigami.Theme.negativeTextColor
             font: Kirigami.Theme.smallFont
         }
-        QQC2.CheckBox {
-            id: notifyAuthBox
-            enabled: claudeBox.checked && !page.locked("notifyAuth")
-            text: i18n("When the Claude Code login needs attention")
-        }
 
         Item {
             Kirigami.FormData.isSection: true
-        }
-
-        Item {
-            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Limits")
             visible: page.limitGroups.length > 0
         }
 

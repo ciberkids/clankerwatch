@@ -66,6 +66,8 @@ func TestBindPersistent(t *testing.T) {
 		"--notify-auth=false",
 		"--claude=false",
 		"--gemini",
+		"--gemini-mode", "cache-only",
+		"--gemini-interval", "15m",
 		"--log-level", "debug",
 		"--claude-config-dir", "/claude",
 		"--state-dir", "/state",
@@ -84,6 +86,8 @@ func TestBindPersistent(t *testing.T) {
 		NotifyAuth:      false,
 		Claude:          false,
 		Gemini:          true,
+		GeminiMode:      "cache-only",
+		GeminiInterval:  15 * time.Minute,
 	}, *opts)
 
 	for _, item := range settings {
@@ -120,6 +124,8 @@ func TestResolveSettingsOverrides(t *testing.T) {
 		config.KeyClaude:          "true",
 		config.KeyGemini:          "true",
 		config.KeyHidden:          "a,b",
+		config.KeyGeminiMode:      "cache-only",
+		config.KeyGeminiInterval:  "15m",
 		config.KeyLogLevel:        "debug",
 		config.KeyClaudeConfigDir: "/claude",
 		config.KeyStateDir:        "/state",

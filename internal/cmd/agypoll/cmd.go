@@ -16,6 +16,7 @@ import (
 
 	"github.com/nicholas-fedor/clankerwatch/internal/agy"
 	"github.com/nicholas-fedor/clankerwatch/internal/cmd/options"
+	"github.com/nicholas-fedor/clankerwatch/internal/config"
 )
 
 const (
@@ -39,15 +40,18 @@ const (
 // Returns:
 //   - *cobra.Command: the command.
 func NewCommand(ctx context.Context, resolve options.Resolve, stdout io.Writer) *cobra.Command {
-	return &cobra.Command{
+	force := false
+
+	command := &cobra.Command{
 		Use:   "agy-poll",
 		Short: "Collect Antigravity (agy) usage for the daemon",
 		Long: `Run agy once, read its quota, and write the result where the daemon reads it.
 
 The daemon never starts agy itself: agy starts a language server and may
 rewrite its own login, which the daemon's sandbox forbids. Run this from the
-clankerwatch-agy.timer user unit. It does nothing, and exits successfully,
-when the gemini setting is off.`,
+clankerwatch-agy.timer user unit, which wakes it every couple of minutes. It
+runs agy only once geminiInterval has passed since the last attempt, and does
+nothing, successfully, while gemini is off or geminiMode is cache-only.`,
 		Example: `# Collect once, by hand.
 clankerwatch agy-poll --gemini
 
@@ -63,6 +67,16 @@ systemctl --user enable --now clankerwatch-agy.timer`,
 			if !cfg.Gemini {
 				_, _ = fmt.Fprintln(stdout, "gemini is off; nothing to collect")
 
+				return nil
+			}
+
+			if cfg.GeminiMode == config.ModeCacheOnly && !force {
+				_, _ = fmt.Fprintln(stdout, "gemini mode is cache-only; not running agy (use --force to run it once)")
+
+				return nil
+			}
+
+			if !force && !agy.Due(cfg.GeminiFile(), time.Now(), cfg.GeminiInterval) {
 				return nil
 			}
 
@@ -96,4 +110,7 @@ systemctl --user enable --now clankerwatch-agy.timer`,
 			return nil
 		},
 	}
+	command.Flags().BoolVar(&force, "force", false, "run agy now, ignoring the interval and the cache-only mode")
+
+	return command
 }
