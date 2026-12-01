@@ -95,10 +95,20 @@ KCM.SimpleKCM {
     function setHidden(id: string, hide: bool) {
         const rest = hiddenIds.filter(h => h !== id);
         hiddenIds = hide ? rest.concat([id]) : rest;
+        if (hide) {
+            // A hidden limit cannot stay in the panel.
+            panelIds = panelIds.filter(p => p !== id);
+        }
     }
 
+    // The ticked panel limits that exist and are shown. A saved id whose limit
+    // has gone away (an Antigravity window that is not running) is not counted,
+    // so it can never fill a slot.
+    readonly property var livePanelIds: panelIds.filter(id => hiddenIds.indexOf(id) < 0 && available.some(b => b.id === id))
+
     function setPanel(id: string, on: bool) {
-        const rest = panelIds.filter(p => p !== id);
+        // Saved ids that no longer exist are dropped whenever the choice changes.
+        const rest = livePanelIds.filter(p => p !== id);
         panelIds = on ? rest.concat([id]) : rest;
     }
 
@@ -606,7 +616,7 @@ KCM.SimpleKCM {
                             text: i18n("In the panel")
                             // Two limits fit in the panel. A hidden limit cannot be in it.
                             enabled: limitRow.shown && !page.locked("panel")
-                                && (limitRow.inPanel || page.panelIds.length < page.maxPanel)
+                                && (limitRow.inPanel || page.livePanelIds.length < page.maxPanel)
                             checked: limitRow.inPanel && limitRow.shown
                             onToggled: page.setPanel(limitRow.modelData.id, checked)
                         }
@@ -622,7 +632,7 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
-            text: page.panelIds.length === 0
+            text: page.livePanelIds.length === 0
                 ? i18n("Tick up to two limits for the panel. With none ticked, the widget picks the first limit of each provider.")
                 : i18n("The panel shows the limits you ticked, in the order you ticked them. Untick them all to let the widget choose.")
         }

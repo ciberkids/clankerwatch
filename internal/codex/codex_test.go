@@ -36,7 +36,7 @@ func TestParseBusinessSpendLimit(t *testing.T) {
 	assert.Equal(t, "business", plan)
 	require.Len(t, limits, 1)
 	assert.Equal(t, "codex:spend", limits[0].ID)
-	assert.InDelta(t, 0.0, limits[0].Percent, 0.11)
+	assert.InDelta(t, 25.0, limits[0].Percent, 0.001)
 	assert.Equal(t, int64(1797552000), limits[0].ResetsAt.Unix())
 
 	bars := codex.Bars(limits)
