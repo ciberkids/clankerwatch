@@ -90,6 +90,8 @@ Item {
             Layout.minimumHeight: Math.min(body.implicitHeight, Kirigami.Units.gridUnit * 10)
             visible: !full.usage.emptyState
             contentWidth: availableWidth
+            // The content always fits the width, so only the vertical bar is ever needed.
+            PlasmaComponents3.ScrollBar.horizontal.policy: PlasmaComponents3.ScrollBar.AlwaysOff
 
             ColumnLayout {
                 id: body
