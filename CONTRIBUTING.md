@@ -16,7 +16,7 @@ Open an issue on [GitHub](https://github.com/nicholas-fedor/clankerwatch/issues)
 - The output of `clankerwatch status`.
 - The daemon's log from around the time of the problem. `journalctl --user -u clankerwatch -n 50` prints it.
 
-[Troubleshooting](https://clankerwatch.nickfedor.com/troubleshooting/) explains how to turn on debug logging. The token never appears in the log at any level. The log and the status output do show your file paths. Review them before you share them.
+[Troubleshooting](https://ciberkids.github.io/clankerwatch/troubleshooting/) explains how to turn on debug logging. The token never appears in the log at any level. The log and the status output do show your file paths. Review them before you share them.
 
 ### Security issues
 
@@ -82,7 +82,7 @@ Pull request checks run the Go tests, the linters, `task modernize`, `task polic
 
 ### How it fits together
 
-clankerwatch has two halves that talk over the D-Bus session bus. The daemon owns all logic and publishes one JSON snapshot. The widget only renders that snapshot. [How it works](https://clankerwatch.nickfedor.com/how-it-works/) describes the architecture and the D-Bus contract in full.
+clankerwatch has two halves that talk over the D-Bus session bus. The daemon owns all logic and publishes one JSON snapshot. The widget only renders that snapshot. [How it works](https://ciberkids.github.io/clankerwatch/how-it-works/) describes the architecture and the D-Bus contract in full.
 
 | Path | Holds |
 | --- | --- |
@@ -119,7 +119,7 @@ These rules take priority over every other goal:
 - **The widget only renders.** It starts no processes and never polls. Its one timer updates countdown text.
 - **The bus name is the same everywhere.** `task policy-check` compares `com.nickfedor.ClankerWatch1` across the files that name it.
 
-[Security](https://clankerwatch.nickfedor.com/security/) explains each rule for users.
+[Security](https://ciberkids.github.io/clankerwatch/security/) explains each rule for users.
 
 ### Dependencies
 

@@ -11,7 +11,7 @@
 <p><strong>AI subscription usage in the KDE Plasma panel: Claude Code and Antigravity (agy), together or on their own.</strong></p>
 
 <p>
-  <a href="docs/content/_index.md">Documentation</a> ·
+  <a href="https://ciberkids.github.io/clankerwatch/">Documentation</a> ·
   <a href="#installation">Installation</a> ·
   <a href="docs/content/configuration/_index.md">Configuration</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>

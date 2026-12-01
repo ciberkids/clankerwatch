@@ -2,7 +2,7 @@
 
 # clankerwatch documentation site Hugo configuration
 
-baseURL: https://clankerwatch.nickfedor.com/
+baseURL: https://ciberkids.github.io/clankerwatch/
 locale: en-us
 title: clankerwatch
 
@@ -34,7 +34,7 @@ menus:
         type: search
     - name: GitHub
       weight: 6
-      url: "https://github.com/nicholas-fedor/clankerwatch"
+      url: "https://github.com/ciberkids/clankerwatch"
       params:
         icon: github
     - name: Theme Toggle
@@ -50,7 +50,7 @@ module:
 
 # https://gohugo.io/configuration/params/
 params:
-  description: "Claude Code subscription usage in the KDE Plasma panel"
+  description: "Claude Code and Antigravity subscription usage in the KDE Plasma panel"
 
   displayUpdatedDate: true
   dateFormat: "January 2, 2006"
@@ -58,7 +58,7 @@ params:
   # https://imfing.github.io/hextra/docs/guide/configuration/#page-edit-link
   editURL:
     enable: true
-    base: "https://github.com/nicholas-fedor/clankerwatch/edit/main/docs/content"
+    base: "https://github.com/ciberkids/clankerwatch/edit/main/docs/content"
 
   # https://imfing.github.io/hextra/docs/guide/configuration/#external-link-decoration
   externalLinkDecoration: true
