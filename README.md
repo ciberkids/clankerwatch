@@ -1,107 +1,107 @@
 <!-- markdownlint-disable no-inline-html first-line-heading -->
 <div align="center">
 
-<img src="docs/static/images/demo.gif" alt="The Clanker Watch popup cycling through its states" width="404">
-
 <h1>clankerwatch</h1>
 
 <p>
-  <a href="https://github.com/nicholas-fedor/clankerwatch/releases/latest"><img src="https://img.shields.io/github/v/release/nicholas-fedor/clankerwatch" alt="GitHub release"></a>
-  <img src="https://img.shields.io/github/go-mod/go-version/nicholas-fedor/clankerwatch" alt="Go version">
+  <img src="https://img.shields.io/github/go-mod/go-version/ciberkids/clankerwatch" alt="Go version">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue" alt="License: AGPL-3.0-or-later"></a>
 </p>
 
-<p><strong>Claude Code subscription usage in the KDE Plasma panel.</strong></p>
+<p><strong>AI subscription usage in the KDE Plasma panel: Claude Code and Antigravity (agy), together or on their own.</strong></p>
 
 <p>
-  <a href="https://clankerwatch.nickfedor.com/">Documentation</a> ·
+  <a href="docs/content/_index.md">Documentation</a> ·
   <a href="#installation">Installation</a> ·
-  <a href="https://clankerwatch.nickfedor.com/configuration/">Configuration</a> ·
+  <a href="docs/content/configuration/_index.md">Configuration</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
 </div>
 
+> [!NOTE]
+> This is a fork of [nicholas-fedor/clankerwatch](https://github.com/nicholas-fedor/clankerwatch) that adds Antigravity (Gemini) usage. The Claude Code side is unchanged upstream behavior. The name, the D-Bus name, and the Go module path are kept from upstream so the fork stays easy to merge. Releases, signatures, and the hosted documentation belong to upstream; this fork ships no release packages, so you build it yourself.
+
 ## Overview
 
-Clanker Watch is a KDE Plasma widget that shows you your Claude Code usage. It consists of two parts:
+Clanker Watch is a KDE Plasma widget that shows how much of your AI subscription limits you have used. It has two parts:
 
-- **A Plasma 6 widget** that shows your usage in the panel and a popup with every limit.
-- **A small static Go daemon** that D-Bus starts on demand. It reads Claude Code's login without ever changing it, asks Anthropic's usage endpoint at most every 5 minutes, and uses Claude Code's own cached result whenever that is newer.
+- **A Plasma 6 widget.** The panel shows your first limits, and the popup titled *AI usage* has one section per active provider, with the provider's icon in front of every bar.
+- **A small static Go daemon** that D-Bus starts on demand and that owns all logic. It publishes one JSON snapshot on the session bus, and the widget only renders it.
+
+| Provider | Source | Data |
+| --- | --- | --- |
+| **Claude Code** | Claude Code's own login and cached usage, read-only. Asks Anthropic's usage endpoint at most every 5 minutes (**hybrid**), or never (**cache-only**). | Session, weekly, and per-model limits, plus extra usage. |
+| **Antigravity (agy)** | `agy -p "/usage"`, run by a separate timer, never by the daemon. | The 5-hour and weekly limit of each model group. |
+
+Each provider is switched on or off on its own. At least one must stay on.
 
 ## Quickstart
 
-1. Install a [release package](#release-packages) or [install from source](#from-source) with `task install`.
-2. Right-click the panel, choose **Add Widgets**, and add **Clanker Watch**. The widget starts its background service on its own, so there is nothing to enable.
-3. Use Claude Code as usual. The widget fills in on its own, and a left click opens the popup.
+1. [Build and install it](#installation) with `task install`.
+2. Only for Antigravity: set `gemini: true` in `~/.config/clankerwatch/config.yaml` (or tick it in the widget settings) and run `systemctl --user enable --now clankerwatch-agy.timer`.
+3. Right-click the panel, choose **Add Widgets**, and add **Clanker Watch**. The widget starts its background service on its own.
 
 ## Installation
 
-Requirements: KDE Plasma 6.4 or later, a systemd user session, and Claude Code signed in with a Claude subscription. Linux on `amd64` or `arm64`.
-
-### Release packages
-
-Every [release](https://github.com/nicholas-fedor/clankerwatch/releases/latest) has `.deb`, `.rpm`, `.apk`, and Arch packages. Install the one for your distribution:
-
-- Debian, Ubuntu, and derivatives:
-
-  ```sh
-  sudo apt install ./clankerwatch_linux_*.deb
-  ```
-
-- Fedora, openSUSE, and other RPM distributions:
-
-  ```sh
-  sudo dnf install ./clankerwatch_linux_*.rpm
-  ```
-
-- Alpine:
-
-  ```sh
-  sudo apk add --allow-untrusted ./clankerwatch_linux_*.apk
-  ```
-
-- Arch and derivatives:
-
-  ```sh
-  sudo pacman -U ./clankerwatch_linux_*.pkg.tar.zst
-  ```
-
-> [!TIP]
-> Releases are signed. See [Verify a download](https://clankerwatch.nickfedor.com/installation/#verify-a-download) to check one before installing it.
+Requirements: KDE Plasma 6.4 or later, a systemd user session, and Linux on `amd64` or `arm64`. Claude Code signed in with a Claude subscription for the Claude section, and the `agy` CLI (on `PATH` or in `~/.local/bin`) for the Antigravity section.
 
 ### From source
 
-With Go 1.27 and [Task](https://taskfile.dev) (`go-task` on Arch):
+With Go and [Task](https://taskfile.dev) (`go-task` on Arch):
 
 ```sh
-task install     # daemon, systemd unit, D-Bus activation file, settings file, and widget
+task install     # daemon, systemd units, D-Bus activation file, settings file, and widget
 task update      # reinstall after pulling, restarting what changed
 task uninstall   # remove everything except your settings and state
 ```
 
+### As a package
+
+There is no published release of the fork. To get a `.rpm`, `.deb`, `.apk`, or Arch package of your own build, run [GoReleaser](https://goreleaser.com) in snapshot mode:
+
+```sh
+task release:snapshot   # unsigned packages in dist/
+```
+
+The packages are unsigned, so your package manager needs to be told to accept them (for example `sudo rpm -Uvh --nosignature` or `apk add --allow-untrusted`). A snapshot version sorts below the release it is built from, so on RPM add `--oldpackage` when replacing an installed upstream package.
+
 ## Usage
 
-- The panel shows the first two limits your account has. That is usually the 5-hour session and the weekly limit. An account without a session limit, such as a verified Ultra account, shows its weekly limit and its Fable limit instead. On a vertical panel each percentage sits over its bar.
+- With both providers on, the panel shows the first limit of each. With one provider on, it shows that provider's first two limits, for Claude usually the 5-hour session and the weekly limit.
 - A left click opens the popup with every limit, its reset time, and extra usage. A middle click asks for a refresh.
 - Bars turn to the theme's warning and critical colors at the alert thresholds, 80% and 95% by default, and a desktop notification fires when usage crosses them.
 - Fonts and colors follow your Plasma theme.
 
-If something looks wrong, see [troubleshooting](https://clankerwatch.nickfedor.com/troubleshooting/). The [CLI reference](https://clankerwatch.nickfedor.com/cli-reference/) covers the `clankerwatch` command.
+The settings page (right-click the widget, **Configure Clanker Watch…**) has one block per provider, each with its own on/off switch, data source, and interval, plus a list of limits where you choose which ones to show. Hidden limits send no alerts.
+
+If something looks wrong, see the [troubleshooting guide](docs/content/troubleshooting/_index.md). The [CLI reference](docs/content/cli-reference/_index.md) covers the `clankerwatch` command.
 
 ## Configuration
 
-<p align="center">
-  <img src="docs/static/images/settings.png" alt="The settings page" width="633">
-</p>
+Everything is in `~/.config/clankerwatch/config.yaml`, in environment variables, and in flags. The settings that matter most:
 
-Right-click the widget and choose **Configure Clanker Watch…** to change the data source, the polling intervals, and the notifications. See the [configuration guide](https://clankerwatch.nickfedor.com/configuration/) for the settings file, environment variables, and flags.
+```yaml
+claude: true         # show Claude Code usage
+mode: hybrid         # hybrid, or cache-only to never call Anthropic
+interval: 5m         # how often Anthropic is asked while Claude Code is active
+
+gemini: false        # show Antigravity (agy) usage
+geminiMode: poll     # poll, or cache-only to never run agy
+geminiInterval: 10m  # how often agy is asked, at least 5m
+
+hidden: []           # bar ids to hide, for example ['agy:3p-weekly']
+```
+
+See the [configuration guide](docs/content/configuration/_index.md) for every setting.
 
 ## How it works
 
-In the default **hybrid** mode, the daemon reads Claude Code's login from `~/.claude/.credentials.json` without ever writing it, and never refreshes the token, because a refresh would sign Claude Code out. It identifies itself honestly, sends the token only to `api.anthropic.com`, and backs off when the endpoint rate limits it. The widget only renders what the daemon publishes on the session bus. It starts no processes and never polls.
+**Claude Code.** In the default **hybrid** mode, the daemon reads Claude Code's login from `~/.claude/.credentials.json` without ever writing it, and never refreshes the token, because a refresh would sign Claude Code out. It identifies itself honestly, sends the token only to `api.anthropic.com`, and backs off when the endpoint rate limits it.
 
-Anthropic's terms do not cover personal read-only use of Claude Code's login. Hybrid mode keeps that use minimal, and **cache-only** mode avoids it entirely. See [how it works](https://clankerwatch.nickfedor.com/how-it-works/) and [security](https://clankerwatch.nickfedor.com/security/) for the details.
+**Antigravity.** The daemon never runs `agy`. A separate timer, `clankerwatch-agy.timer`, runs `clankerwatch agy-poll` in its own sandbox. That command asks agy for `/usage` no more often than `geminiInterval`, and writes `~/.local/state/clankerwatch/agy-usage.json`, which the daemon reads. A failed run keeps the last good numbers and marks them stale.
+
+The widget starts no processes and never polls. Anthropic's terms do not cover personal read-only use of Claude Code's login. Hybrid mode keeps that use minimal, and **cache-only** mode avoids it entirely. See [how it works](docs/content/how-it-works/_index.md) and [security](docs/content/security/_index.md) for the details.
 
 ## Contributing
 
@@ -109,4 +109,4 @@ Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) ex
 
 ## License
 
-clankerwatch is free software under the [GNU Affero General Public License v3.0 or later](LICENSE.md).
+clankerwatch is free software under the [GNU Affero General Public License v3.0 or later](LICENSE.md). It is based on the work of [Nicholas Fedor](https://github.com/nicholas-fedor/clankerwatch).
