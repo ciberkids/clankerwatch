@@ -69,14 +69,36 @@ The packages are unsigned, so your package manager needs to be told to accept th
 
 ## Usage
 
-- You choose what the panel shows: tick up to two limits under **In the panel** in the settings. With none ticked, the panel shows the first limit of the first two providers (Claude, then Antigravity, then ChatGPT), or the first two limits of a single provider. The popup always lists everything.
-- A left click opens the popup with every limit, its reset time, and extra usage. A middle click asks for a refresh.
-- Bars turn to the theme's warning and critical colors at the alert thresholds, 80% and 95% by default, and a desktop notification fires when usage crosses them.
+- **The panel** shows up to two limits, such as `5h ▕bar▏ 66%` over `7d ▕bar▏ 17%`. The text follows the panel's thickness: a thick panel stacks the two limits, a thin one puts them side by side, and on a vertical panel each percentage sits over its bar.
+- **Which limits:** tick up to two under **In the panel** in the settings, in the order you want them. With none ticked, the panel shows the first limit of the first two providers (Claude, then Antigravity, then ChatGPT), or the first two limits of a single provider. A Claude account without a session limit, such as a verified Ultra account, starts with its weekly limit.
+- **A left click** opens the popup, titled *AI usage*. It has one section per provider, and every limit shows its reset time ("Resets in 2 hr 10 min", "Tomorrow 09:00"). The Claude section also shows extra usage against its monthly limit. With three providers the sections scroll instead of being cut off. **A middle click** asks for a refresh.
+- **The popup's footer** says when the numbers were updated and when the next check is due. When something goes wrong it keeps the last good numbers and says why: offline, rate limited (with the retry time), an endpoint error, a failed Antigravity or ChatGPT check (marked stale), or paused until Claude Code is used again. In the last three days before the Claude Code login expires, it shows *Login expires in …*.
+- **Alerts:** bars turn to the theme's warning and critical colors at the alert thresholds, 80% and 95% by default, and a desktop notification fires when usage crosses one. You can change the thresholds or turn the alerts off. A separate alert fires when the Claude Code login needs attention. Hidden limits send no alerts. `clankerwatch notify-test` sends a sample notification, so you can check that alerts get through.
 - Fonts and colors follow your Plasma theme.
 
-The settings page (right-click the widget, **Configure Clanker Watch…**) has one block per provider, each with its own on/off switch, data source, and interval, plus a list of limits where you choose which ones to show. Hidden limits send no alerts.
+The settings page (right-click the widget, **Configure Clanker Watch…**) writes `~/.config/clankerwatch/config.yaml` and applies each change at once. It has:
 
-If something looks wrong, see the [troubleshooting guide](docs/content/troubleshooting/_index.md). The [CLI reference](docs/content/cli-reference/_index.md) covers the `clankerwatch` command.
+- one block per provider, each with its own on/off switch, data source, and interval (Claude has an active and an idle interval);
+- **Limits to show**: a tick per limit to show or hide it, and an **In the panel** tick next to it;
+- the alert thresholds and the login alert.
+
+A setting forced by an environment variable or a command-line flag is greyed out, and a note at the top names it and its source.
+
+If something looks wrong, see the [troubleshooting guide](docs/content/troubleshooting/_index.md).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `clankerwatch serve` | The daemon. D-Bus starts it through systemd, so you do not run it by hand. |
+| `clankerwatch status` | Prints the resolved settings, the files clankerwatch reads, and the snapshot the daemon would publish now. It never uses the network. `--json` gives machine-readable output. |
+| `clankerwatch agy-poll` | Collects Antigravity usage once, if it is due. The timer runs it. `--force` runs agy now, even in cache-only mode. |
+| `clankerwatch codex-poll` | The same for ChatGPT. |
+| `clankerwatch notify-test` | Sends one sample notification. |
+| `clankerwatch demo` | Cycles the widget through every state on canned data. Stop the service first (`systemctl --user stop clankerwatch`). |
+| `clankerwatch version` | Prints the version. |
+
+The [CLI reference](docs/content/cli-reference/_index.md) lists every flag.
 
 ## Configuration
 
@@ -85,7 +107,8 @@ Everything is in `~/.config/clankerwatch/config.yaml`, in environment variables,
 ```yaml
 claude: true         # show Claude Code usage
 mode: hybrid         # hybrid, or cache-only to never call Anthropic
-interval: 5m         # how often Anthropic is asked while Claude Code is active
+interval: 5m         # how often Anthropic is asked while Claude Code is active, at least 2m
+idleInterval: 20m    # how often while Claude Code is idle, never shorter than interval
 
 gemini: false        # show Antigravity (agy) usage
 geminiMode: poll     # poll, or cache-only to never run agy
@@ -97,7 +120,12 @@ codexInterval: 10m   # how often codex is asked, at least 5m
 
 hidden: []           # bar ids to hide, for example ['agy:3p-weekly', 'codex:spend']
 panel: []            # up to two bar ids for the panel, for example [session, 'codex:spend']
+
+notify: [80, 95]     # alert thresholds in percent; [] turns usage alerts off
+notifyAuth: true     # alert when the Claude Code login needs attention
 ```
+
+Unknown keys are errors, so a typo never passes silently. After editing the file by hand, apply it with `systemctl --user reload clankerwatch`. A `CLANKERWATCH_*` environment variable overrides a key, and a command-line flag overrides both.
 
 See the [configuration guide](docs/content/configuration/_index.md) for every setting.
 
